@@ -11,6 +11,7 @@ import { drizzle as drizzlePg } from "drizzle-orm/node-postgres";
 import { migrate as migratePg } from "drizzle-orm/node-postgres/migrator";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
+import { randomBytes } from "node:crypto";
 import { mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { createPool, type Database } from "../src/db/client";
@@ -20,11 +21,16 @@ import { seedDemo } from "../src/db/demo-seed";
 const dir = process.env.PGLITE_DIR ?? path.join(process.cwd(), ".data", "pglite");
 const migrationsFolder = path.join(process.cwd(), "drizzle");
 
-async function seedIfEmpty(db: Database) {
+async function seedIfEmpty(db: Database, online = false) {
   const orgs = await db.select().from(schema.organizations);
   if (orgs.length === 0) {
     const t = Date.now();
+    // Online without a chosen password: accounts get a random one nobody knows,
+    // and the first visitor of the site chooses the real password on the sign-in page.
+    const choose = online && (process.env.DEMO_PASSWORD ?? "").length < 8;
+    if (choose) process.env.DEMO_PASSWORD = randomBytes(24).toString("hex");
     await seedDemo(db);
+    if (choose) await db.update(schema.organizations).set({ settings: { setupPending: true } });
     console.log(`• Données de démonstration créées (${((Date.now() - t) / 1000).toFixed(1)} s)`);
   } else {
     console.log("• Base déjà initialisée — rien à faire");
@@ -37,13 +43,11 @@ async function main() {
   if (!url && process.argv.includes("--online-only")) throw new Error("DATABASE_URL manque : ajoutez une base Postgres (Neon) au projet Vercel.");
   if (url) {
     if (process.argv.includes("--reset")) throw new Error("--reset n'efface jamais la base en ligne. Retirez DATABASE_URL pour la base locale.");
-    // The local demo password is public (it is in the code): an online database needs its own.
-    if ((process.env.DEMO_PASSWORD ?? "").length < 8) throw new Error("Choisissez d'abord un mot de passe d'au moins 8 caractères dans la variable DEMO_PASSWORD.");
     const pool = createPool(url);
     const db = drizzlePg(pool, { schema });
     await migratePg(db, { migrationsFolder });
     console.log("• Migrations appliquées (base en ligne)");
-    await seedIfEmpty(db as unknown as Database);
+    await seedIfEmpty(db as unknown as Database, true);
     await pool.end();
     return;
   }

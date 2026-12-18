@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { organizations } from "@/db/schema";
 import { getSession } from "@/server/context";
-import { LoginForm } from "./login-form";
+import { ChoosePasswordForm, LoginForm } from "./login-form";
 
 export const metadata = { title: "Connexion" };
 
@@ -17,11 +17,11 @@ export default async function LoginPage() {
           <div className="grid size-10 place-items-center rounded-lg bg-accent text-[18px] font-semibold text-white">{(org?.productName ?? "R").slice(0, 1)}</div>
           <div>
             <h1 className="text-[20px] font-semibold">{org?.productName ?? "RestaurantOS"}</h1>
-            <p className="text-[14px] text-muted">Connectez-vous pour continuer</p>
+            <p className="text-[14px] text-muted">{org?.settings.setupPending === true ? "Mise en service" : "Connectez-vous pour continuer"}</p>
           </div>
         </div>
         <div className="rounded-[var(--radius-card)] border border-line bg-surface p-6 shadow-card">
-          <LoginForm />
+          {org?.settings.setupPending === true ? <ChoosePasswordForm /> : <LoginForm />}
         </div>
         {/* Shown on your own PC only, never on the online site. */}
         {org?.isDemo && process.env.NODE_ENV !== "production" && (
