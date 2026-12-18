@@ -1,6 +1,6 @@
 "use client";
 
-import { Menu } from "lucide-react";
+import { ChevronDown, Menu } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
@@ -24,9 +24,8 @@ export function Sidebar({ productName, restaurantName, allowed }: { productName:
           </div>
         </div>
         <nav className="flex-1 overflow-y-auto px-3 pb-6" aria-label="Navigation principale">
-          {groups.map((g) => (
-            <div key={g.section} className="mt-4 first:mt-1">
-              <div className="px-3.5 pb-1 text-[12px] font-medium uppercase tracking-[0.06em] text-side-muted">{g.section}</div>
+          {groups.map((g) => {
+            const list = (
               <ul>
                 {g.items.map((item) => {
                   const active = isActive(item.href);
@@ -36,7 +35,7 @@ export function Sidebar({ productName, restaurantName, allowed }: { productName:
                         href={item.href}
                         aria-current={active ? "page" : undefined}
                         className={cn(
-                          "flex h-10 items-center gap-3 rounded-lg px-3.5 text-[14.5px] transition-colors",
+                          cn("flex items-center gap-3 rounded-lg px-3.5 transition-colors", g.folded ? "h-11 text-[14.5px]" : "h-12 text-[15.5px]"),
                           active ? "bg-side-2 font-medium text-white" : "text-side-ink hover:bg-side-2/60 hover:text-white",
                         )}
                       >
@@ -47,8 +46,19 @@ export function Sidebar({ productName, restaurantName, allowed }: { productName:
                   );
                 })}
               </ul>
-            </div>
-          ))}
+            );
+            if (!g.folded) return <div key={g.section} className="mt-1">{list}</div>;
+            const here = g.items.some((i) => isActive(i.href));
+            return (
+              <details key={g.section + (here ? ":open" : "")} open={here} className="group mt-1">
+                <summary className="flex h-11 cursor-pointer list-none items-center justify-between rounded-lg px-3.5 text-[13px] font-medium uppercase tracking-[0.05em] text-side-muted hover:bg-side-2/60 hover:text-white [&::-webkit-details-marker]:hidden">
+                  {g.section}
+                  <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
+                </summary>
+                {list}
+              </details>
+            );
+          })}
         </nav>
       </aside>
 

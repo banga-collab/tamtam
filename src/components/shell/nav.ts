@@ -11,55 +11,64 @@ export interface NavItem {
   module: ModuleKey;
 }
 
-export const NAV: { section: string; items: NavItem[] }[] = [
+/**
+ * The first group is what staff use every day and is always open.
+ * The others are folded: they open by touch, or by themselves when one of their pages is shown.
+ */
+export const NAV: { section: string; folded?: boolean; items: NavItem[] }[] = [
   {
-    section: "Pilotage",
+    section: "Chaque jour",
     items: [
-      { label: "Tableau de bord", href: "/", icon: LayoutDashboard, module: "reports" },
-      { label: "Rapports", href: "/rapports", icon: BarChart3, module: "reports" },
+      { label: "Accueil", href: "/", icon: LayoutDashboard, module: "reports" },
+      { label: "Caisse", href: "/caisse", icon: Calculator, module: "sales" },
+      { label: "Scanner", href: "/scanner", icon: ScanBarcode, module: "stock" },
+      { label: "Stock", href: "/produits", icon: Boxes, module: "stock" },
+      { label: "Achat rapide", href: "/achat-rapide", icon: ShoppingBasket, module: "purchases" },
+      { label: "Comptage rapide", href: "/comptage", icon: ListChecks, module: "stock" },
     ],
   },
   {
-    section: "Ventes",
+    section: "Ventes et cuisine",
+    folded: true,
     items: [
-      { label: "Caisse", href: "/caisse", icon: Calculator, module: "sales" },
       { label: "Ventes", href: "/ventes", icon: ShoppingBag, module: "sales" },
       { label: "Recettes et menu", href: "/recettes", icon: BookOpen, module: "recipes" },
+      { label: "Préparations", href: "/preparations", icon: ChefHat, module: "stock" },
     ],
   },
   {
-    section: "Stock",
+    section: "Contrôle du stock",
+    folded: true,
     items: [
-      { label: "Stock", href: "/produits", icon: Boxes, module: "stock" },
-      { label: "Scanner", href: "/scanner", icon: ScanBarcode, module: "stock" },
-      { label: "Comptage rapide", href: "/comptage", icon: ListChecks, module: "stock" },
       { label: "Écarts", href: "/ecarts", icon: Scale, module: "stock" },
-      { label: "Préparations", href: "/preparations", icon: ChefHat, module: "stock" },
       { label: "À utiliser en premier", href: "/a-utiliser", icon: CalendarClock, module: "stock" },
-      { label: "Historique", href: "/mouvements", icon: ArrowLeftRight, module: "stock" },
-      { label: "Inventaires", href: "/inventaires", icon: ClipboardCheck, module: "stock" },
       { label: "Pertes", href: "/pertes", icon: Trash2, module: "stock" },
+      { label: "Inventaires", href: "/inventaires", icon: ClipboardCheck, module: "stock" },
+      { label: "Historique", href: "/mouvements", icon: ArrowLeftRight, module: "stock" },
       { label: "Matériel", href: "/materiel", icon: Coffee, module: "stock" },
     ],
   },
   {
-    section: "Achats",
+    section: "Fournisseurs",
+    folded: true,
     items: [
-      { label: "Achat rapide", href: "/achat-rapide", icon: ShoppingBasket, module: "purchases" },
-      { label: "Fournisseurs", href: "/fournisseurs", icon: Truck, module: "purchases" },
       { label: "Commandes", href: "/commandes", icon: ShoppingCart, module: "purchases" },
+      { label: "Fournisseurs", href: "/fournisseurs", icon: Truck, module: "purchases" },
       { label: "Prix d'achat", href: "/prix", icon: TrendingUp, module: "purchases" },
     ],
   },
   {
     section: "Argent",
+    folded: true,
     items: [
       { label: "Charges", href: "/charges", icon: Receipt, module: "finance" },
       { label: "Salaires", href: "/salaires", icon: Users, module: "payroll" },
+      { label: "Rapports", href: "/rapports", icon: BarChart3, module: "reports" },
     ],
   },
   {
     section: "Réglages",
+    folded: true,
     items: [
       { label: "Équipe et accès", href: "/equipe", icon: UserCog, module: "team" },
       { label: "Paramètres", href: "/parametres", icon: Settings, module: "settings" },
