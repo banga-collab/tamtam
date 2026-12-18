@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, gt } from "drizzle-orm";
+import { and, asc, eq, gt, sql } from "drizzle-orm";
 import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -32,16 +32,29 @@ export async function endSession() {
 /** The signed-in user, or null. */
 export const getSession = cache(async () => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (!token) return null;
   const db = getDb();
+  // TEST MODE: no sign-in. Without a valid session, everyone is the first active owner.
+  // Remove this fallback to bring the sign-in page back.
+  if (!token) return openAccess();
   const [row] = await db
     .select({ user: users, role: roles })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
     .innerJoin(roles, eq(roles.id, users.roleId))
     .where(and(eq(sessions.tokenHash, sha(token)), gt(sessions.expiresAt, new Date()), eq(users.isActive, true)));
-  return row ?? null;
+  return row ?? openAccess();
 });
+
+async function openAccess() {
+  const [row] = await getDb()
+    .select({ user: users, role: roles })
+    .from(users)
+    .innerJoin(roles, eq(roles.id, users.roleId))
+    .where(and(eq(users.isActive, true), sql`${roles.permissions} @> ${JSON.stringify(["*"])}::jsonb`))
+    .orderBy(asc(users.createdAt))
+    .limit(1);
+  return row ?? null;
+}
 
 /**
  * Current tenant and user. Redirects to the sign-in page when nobody is signed in.
