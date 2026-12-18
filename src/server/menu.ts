@@ -17,6 +17,8 @@ export interface MenuRow {
   isSub: boolean;
   isActive: boolean;
   lines: number;
+  description: string | null;
+  photoAt: Date | null;
 }
 
 /** Every dish and preparation with its current cost and margin. */
@@ -38,6 +40,8 @@ export async function listMenu(db: Database, orgId: string): Promise<MenuRow[]> 
     }
     const price = mi ? Number(mi.sellingPrice) : 0;
     return {
+      description: mi?.description ?? null,
+      photoAt: mi?.photoAt ?? null,
       recipeId: r.id, menuItemId: mi?.id ?? null, name: r.name, category: mi?.menuCategory ?? "Préparations", price, cost,
       margin: mi && cost !== null && price > 0 ? grossMarginPercent(price, cost) : null, isSub: r.isSubRecipe || !mi, isActive: mi?.isActive ?? true, lines,
     };

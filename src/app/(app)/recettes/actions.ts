@@ -3,7 +3,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { auditLogs, menuItems, products, recipeItems, recipes, recipeVersions } from "@/db/schema";
+import { auditLogs, menuItemPhotos, menuItems, products, recipeItems, recipes, recipeVersions } from "@/db/schema";
 import { loadBook } from "@/domain/operations";
 import { expandRecipe, RecipeError } from "@/domain/recipes";
 import { getContext } from "@/server/context";
@@ -21,6 +21,7 @@ const ItemSchema = z.object({
   menuCategory: z.string().trim().min(2, "Indiquez une famille (Boissons, Plats…)"),
   sellingPrice: z.coerce.number({ message: "Prix invalide" }).min(0, "Prix invalide").max(100_000),
   kind: z.enum(["DISH", "SUB"]).default("DISH"),
+  description: z.string().trim().max(200, "200 caractères au plus").optional(),
 });
 
 /** Nouveau plat (vendu) ou nouvelle préparation (pâte, sauce… utilisée dans d'autres recettes). */
@@ -56,7 +57,7 @@ export async function updateMenuItem(_: FormState, form: FormData): Promise<Form
   if (!r) return refused(form, "Recette introuvable.");
   await db.update(recipes).set({ name: p.data.name, updatedAt: new Date() }).where(eq(recipes.id, r.id));
   if (r.menuItemId) {
-    await db.update(menuItems).set({ name: p.data.name, menuCategory: p.data.menuCategory, sellingPrice: String(p.data.sellingPrice), updatedAt: new Date() }).where(eq(menuItems.id, r.menuItemId));
+    await db.update(menuItems).set({ name: p.data.name, menuCategory: p.data.menuCategory, sellingPrice: String(p.data.sellingPrice), description: p.data.description || null, updatedAt: new Date() }).where(eq(menuItems.id, r.menuItemId));
   }
   await db.insert(auditLogs).values({ organizationId: org.id, userId: user.id, action: "recipe.update", entityType: "recipe", entityId: r.id, data: p.data });
   refresh(r.id);
@@ -129,4 +130,28 @@ export async function saveRecipeLines(_: FormState, form: FormData): Promise<For
   });
   refresh(r.id);
   return { ok: true, message: "Recette enregistrée." };
+}
+
+const PHOTO = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/;
+
+/** Photo already shrunk by the browser; refused above ~600 KB. */
+export async function setMenuPhoto(recipeId: string, dataUrl: string | null): Promise<FormState> {
+  const { db, org, user } = await getContext("recipes");
+  const [r] = await db.select().from(recipes).where(and(eq(recipes.id, recipeId), eq(recipes.organizationId, org.id)));
+  if (!r?.menuItemId) return { ok: false, message: "Plat introuvable." };
+  if (dataUrl === null) {
+    await db.delete(menuItemPhotos).where(eq(menuItemPhotos.menuItemId, r.menuItemId));
+    await db.update(menuItems).set({ photoAt: null, updatedAt: new Date() }).where(eq(menuItems.id, r.menuItemId));
+  } else {
+    const m = PHOTO.exec(dataUrl);
+    if (!m) return { ok: false, message: "Format d'image non pris en charge." };
+    if (m[2].length > 800_000) return { ok: false, message: "Photo trop lourde. Choisissez une autre photo." };
+    await db.insert(menuItemPhotos).values({ menuItemId: r.menuItemId, organizationId: org.id, mime: m[1], data: m[2] })
+      .onConflictDoUpdate({ target: menuItemPhotos.menuItemId, set: { mime: m[1], data: m[2], updatedAt: new Date() } });
+    await db.update(menuItems).set({ photoAt: new Date(), updatedAt: new Date() }).where(eq(menuItems.id, r.menuItemId));
+  }
+  await db.insert(auditLogs).values({ organizationId: org.id, userId: user.id, action: dataUrl ? "menu.photo" : "menu.photo.remove", entityType: "menu_item", entityId: r.menuItemId });
+  refresh(r.id);
+  revalidatePath("/commande");
+  return { ok: true, message: dataUrl ? "Photo enregistrée." : "Photo retirée." };
 }

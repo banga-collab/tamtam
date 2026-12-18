@@ -36,7 +36,7 @@ export function AddRecipe({ categories }: { categories: string[] }) {
   );
 }
 
-export function EditMenuItem({ r }: { r: { recipeId: string; name: string; menuCategory: string; sellingPrice: string; isSub: boolean } }) {
+export function EditMenuItem({ r }: { r: { recipeId: string; name: string; menuCategory: string; sellingPrice: string; isSub: boolean; description?: string | null } }) {
   return (
     <PanelForm label="Modifier" icon={<Pencil className="size-4" />} title={`Modifier — ${r.name}`} action={updateMenuItem} submit="Enregistrer" hidden={{ recipeId: r.recipeId, kind: r.isSub ? "SUB" : "DISH" }}>
       {({ err, v }) => (
@@ -53,6 +53,9 @@ export function EditMenuItem({ r }: { r: { recipeId: string; name: string; menuC
               </Field>
               <Field label="Prix de vente (MAD)" error={err.sellingPrice}>
                 <input name="sellingPrice" defaultValue={v.sellingPrice ?? r.sellingPrice} inputMode="decimal" className={`${inputCls} num`} />
+              </Field>
+              <Field label="Description pour les clients (facultatif)" error={err.description}>
+                <textarea name="description" defaultValue={v.description ?? r.description ?? ""} rows={3} maxLength={200} placeholder="Ex. : œufs brouillés, pain maison, jus d'orange pressé" className={`${inputCls} h-auto py-2.5`} />
               </Field>
             </>
           )}

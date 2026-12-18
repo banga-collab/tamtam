@@ -14,6 +14,7 @@ import { getContext } from "@/server/context";
 import { listMenu } from "@/server/menu";
 import { saveRecipeLines, toggleMenuItem } from "../actions";
 import { EditMenuItem } from "../recipe-ui";
+import { DishPhoto } from "../photo-ui";
 
 export const metadata = { title: "Recette" };
 
@@ -53,9 +54,10 @@ export default async function RecipePage({ params }: PageProps<"/recettes/[id]">
       <PageHeader
         title={r.name}
         description={r.isSub ? "Préparation utilisée dans d'autres recettes" : <>{r.category}{!r.isActive && <Badge className="ml-2">Retiré de la carte</Badge>}</>}
-        actions={<><EditMenuItem r={{ recipeId: id, name: r.name, menuCategory: r.category, sellingPrice: String(r.price).replace(".", ","), isSub: r.isSub }} />{!r.isSub && <ActionButton action={toggleMenuItem.bind(null, id)} label={r.isActive ? "Retirer de la carte" : "Remettre à la carte"} confirm={r.isActive ? "Retirer ce plat ?" : undefined} variant="ghost" size="md" />}</>}
+        actions={<><EditMenuItem r={{ recipeId: id, name: r.name, menuCategory: r.category, sellingPrice: String(r.price).replace(".", ","), isSub: r.isSub, description: r.description }} />{!r.isSub && <ActionButton action={toggleMenuItem.bind(null, id)} label={r.isActive ? "Retirer de la carte" : "Remettre à la carte"} confirm={r.isActive ? "Retirer ce plat ?" : undefined} variant="ghost" size="md" />}</>}
       />
 
+      {!r.isSub && r.menuItemId && <DishPhoto recipeId={id} src={r.photoAt ? `/photo/${r.menuItemId}?v=${r.photoAt.getTime()}` : null} description={r.description} />}
       <Card className="mb-5 grid grid-cols-2 gap-5 px-6 py-5 sm:grid-cols-4">
         {!r.isSub && <Stat label="Prix de vente" value={mad(r.price, { decimals: true })} />}
         <Stat label="Coût d'une portion" value={r.cost !== null ? mad(r.cost, { decimals: true }) : "—"} />

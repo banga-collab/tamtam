@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import { cn } from "@/lib/cn";
 import { placeOrder } from "./actions";
 
-export interface KioskItem { id: string; name: string; category: string; price: number }
+export interface KioskItem { id: string; name: string; category: string; price: number; description: string | null; photo: string | null }
 
 type Step = "welcome" | "table" | "menu" | "sent";
 
@@ -115,15 +115,23 @@ export function KioskMenu({ items }: { items: KioskItem[] }) {
           <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-32">
             <h2 className={cn(serif, "mb-3 mt-1 text-[26px]")} style={{ color: GOLD }}>{cat}</h2>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
-              {items.filter((i) => i.category === cat).map((i) => {
+              {items.filter((i) => i.category === cat).map((i, _n, list) => {
+                const catHasPhotos = list.some((x) => x.photo);
                 const q = cart.get(i.id) ?? 0;
                 return (
                   <button type="button" key={i.id} onClick={() => add(i.id, 1)}
-                    className={cn("relative flex min-h-[132px] flex-col justify-between rounded-2xl border p-4 text-left active:scale-[0.98] transition-transform", q ? "border-[#c9a45c] bg-[#221e16]" : "border-[#2e2a22] bg-[#171613]")}>
-                    <span className="pr-9 text-[19px] font-medium leading-6">{i.name}</span>
+                    className={cn("relative flex flex-col overflow-hidden rounded-2xl border text-left active:scale-[0.98] transition-transform", q ? "border-[#c9a45c] bg-[#221e16]" : "border-[#2e2a22] bg-[#171613]")}>
+                    {i.photo ? <img src={i.photo} alt="" loading="lazy" className="aspect-[4/3] w-full object-cover" />
+                      : catHasPhotos && <span className="grid aspect-[4/3] w-full place-items-center bg-[#100f0c]"><img src="/logo-tamtam.png" alt="" className="size-20 rounded-full opacity-40" /></span>}
+                    <span className="flex min-h-[132px] flex-1 flex-col justify-between gap-2 p-4">
+                    <span>
+                      <span className="block pr-9 text-[19px] font-medium leading-6">{i.name}</span>
+                      {i.description && <span className="mt-1 line-clamp-2 block text-[14.5px] leading-5 text-[#f3ead8]/60">{i.description}</span>}
+                    </span>
                     <span className="flex items-end justify-between">
                       <span className="text-[19px] font-semibold tabular-nums" style={{ color: GOLD }}>{money(i.price)} <span className="text-[14px]">MAD</span></span>
                       <span className="grid size-10 place-items-center rounded-full border border-[#c9a45c]/60"><Plus className="size-5" style={{ color: GOLD }} /></span>
+                    </span>
                     </span>
                     {q > 0 && <span className="absolute right-3 top-3 grid size-9 place-items-center rounded-full text-[16px] font-bold text-[#0b0b0a]" style={{ background: GOLD }}>{q}</span>}
                   </button>

@@ -404,6 +404,23 @@ export const menuItems = pgTable("menu_items", {
   menuCategory: text("menu_category").notNull(),
   sellingPrice: money("selling_price").notNull(),
   isActive: boolean("is_active").notNull().default(true),
+  /** Shown to customers on the tablet menu. */
+  description: text("description"),
+  /** Changes with every new photo, so tablets load the new one. Null = no photo. */
+  photoAt: timestamp("photo_at", { withTimezone: true }),
+  ...timestamps,
+});
+
+/**
+ * Dish photos, kept in the database (already shrunk by the browser to ~800 px),
+ * so they work online without a separate file service.
+ */
+export const menuItemPhotos = pgTable("menu_item_photos", {
+  menuItemId: uuid("menu_item_id").primaryKey().references(() => menuItems.id),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+  mime: text("mime").notNull(),
+  /** Base64 of the image bytes. */
+  data: text("data").notNull(),
   ...timestamps,
 });
 
