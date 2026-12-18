@@ -19,16 +19,37 @@ const fmt = (v: number) => v.toLocaleString("fr-FR", { maximumFractionDigits: 2 
 const chip = (on: boolean) => cn("h-14 rounded-xl border px-5 text-[16px] font-medium select-none", on ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 active:bg-subtle");
 const clean = (raw: string) => raw.replace(/[\s\u0000-\u001f]/g, "").slice(0, 64);
 
-function beep(ok: boolean) {
+/**
+ * One sound engine for the page. Browsers keep sound off until the first touch,
+ * so it is switched on by the first tap anywhere on the scanner (see unlockSound).
+ */
+let audio: AudioContext | null = null;
+function unlockSound() {
   try {
-    const ctx = new AudioContext();
-    const o = ctx.createOscillator();
-    o.frequency.value = ok ? 1200 : 300;
-    o.connect(ctx.destination);
-    o.start();
-    o.stop(ctx.currentTime + (ok ? 0.08 : 0.25));
-    navigator.vibrate?.(ok ? 40 : [60, 60, 60]);
-  } catch { /* no sound available */ }
+    audio ??= new AudioContext();
+    if (audio.state === "suspended") void audio.resume();
+  } catch { /* no sound on this device */ }
+}
+
+/** Short high beep like a shop scanner; two low tones when the code is unknown. */
+function beep(ok: boolean) {
+  navigator.vibrate?.(ok ? 50 : [80, 60, 80]);
+  if (!audio) return;
+  const tones = ok ? [{ f: 2700, at: 0, len: 0.09 }] : [{ f: 440, at: 0, len: 0.14 }, { f: 330, at: 0.18, len: 0.2 }];
+  for (const t of tones) {
+    const o = audio.createOscillator();
+    const g = audio.createGain();
+    o.type = "square";
+    o.frequency.value = t.f;
+    const t0 = audio.currentTime + t.at;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.35, t0 + 0.005);
+    g.gain.setValueAtTime(0.35, t0 + t.len - 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + t.len);
+    o.connect(g).connect(audio.destination);
+    o.start(t0);
+    o.stop(t0 + t.len + 0.02);
+  }
 }
 
 export function ScanScreen({ products, codes: initialCodes }: { products: ScanProduct[]; codes: ScanCode[] }) {
@@ -169,7 +190,7 @@ export function ScanScreen({ products, codes: initialCodes }: { products: ScanPr
   });
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" onPointerDown={unlockSound} onKeyDown={unlockSound}>
       <div role="radiogroup" aria-label="Que faites-vous ?" className="grid grid-cols-2 gap-2">
         <button type="button" role="radio" aria-checked={mode === "IN"} onClick={() => setMode("IN")} className={chip(mode === "IN")}>Entrée — ça arrive</button>
         <button type="button" role="radio" aria-checked={mode === "OUT"} onClick={() => setMode("OUT")} className={chip(mode === "OUT")}>Sortie — c'est utilisé</button>
