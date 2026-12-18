@@ -1,27 +1,41 @@
 "use client";
 
 import { ChefHat, PackagePlus } from "lucide-react";
+import { useState } from "react";
 import { Field } from "@/components/ui/form";
 import { inputCls } from "@/components/ui/styles";
 import { PanelForm } from "@/components/ui/panel-form";
 import { keepInStock, makePreparation } from "./actions";
 
-export function MakePrep({ recipeId, name, unit, factor, batch, needs }: { recipeId: string; name: string; unit: string; factor: number; /** one recipe, in display unit */ batch: string; needs: string[] }) {
+export interface Need { qty: number; unit: string; name: string }
+
+const num = (s: string) => Number(s.replace(",", ".").trim());
+const fmt = (v: number) => v.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+
+export function MakePrep({ recipeId, name, unit, factor, batch, needs }: { recipeId: string; name: string; unit: string; factor: number; /** one recipe, in display unit */ batch: string; needs: Need[] }) {
   return (
     <PanelForm label="Préparer" icon={<ChefHat className="size-5" />} variant="primary" title={`Préparer — ${name}`} description={`Une recette donne ${batch} ${unit}.`}
       action={makePreparation} submit="Enregistrer" hidden={{ recipeId, factor: String(factor) }}>
-      {({ err, v }) => (
-        <>
-          <Field label={`Quantité préparée (${unit})`} error={err.quantity}>
-            <input name="quantity" defaultValue={v.quantity ?? batch} inputMode="decimal" className={`${inputCls} num h-14 text-center text-[22px]`} aria-invalid={!!err.quantity} />
-          </Field>
-          <div className="rounded-lg bg-subtle px-4 py-3 text-[14px] text-ink-2">
-            <p className="mb-1 font-medium">Pour une recette, il sort du stock :</p>
-            <ul className="space-y-0.5">{needs.map((n) => <li key={n}>{n}</li>)}</ul>
-          </div>
-        </>
-      )}
+      {({ err, v }) => <PrepFields unit={unit} batch={batch} needs={needs} err={err.quantity} initial={v.quantity ?? batch} />}
     </PanelForm>
+  );
+}
+
+/** The ingredient list follows the quantity typed: 3 kg of a 2 kg recipe takes 1.5 times each ingredient. */
+function PrepFields({ unit, batch, needs, err, initial }: { unit: string; batch: string; needs: Need[]; err?: string; initial: string }) {
+  const [typed, setTyped] = useState(initial);
+  const ratio = num(typed) / num(batch);
+  const ok = Number.isFinite(ratio) && ratio > 0;
+  return (
+    <>
+      <Field label={`Quantité préparée (${unit})`} error={err}>
+        <input name="quantity" defaultValue={initial} onInput={(e) => setTyped(e.currentTarget.value)} inputMode="decimal" className={`${inputCls} num h-14 text-center text-[22px]`} aria-invalid={!!err} />
+      </Field>
+      <div className="rounded-lg bg-subtle px-4 py-3 text-[14px] text-ink-2" aria-live="polite">
+        <p className="mb-1 font-medium">{ok ? `Pour ${fmt(num(typed))} ${unit}, il sort du stock :` : "Tapez la quantité préparée pour voir les ingrédients."}</p>
+        {ok && <ul className="space-y-0.5">{needs.map((n) => <li key={n.name}><span className="num font-medium text-ink">{fmt(n.qty * ratio)} {n.unit}</span> de {n.name}</li>)}</ul>}
+      </div>
+    </>
   );
 }
 

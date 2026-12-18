@@ -21,12 +21,12 @@ export default async function PreparationsPage() {
   const names = await db.execute<{ id: string; name: string; unit: string }>(sql`SELECT p.id, p.name, u.code AS unit FROM products p JOIN units u ON u.id = p.stock_unit_id WHERE p.organization_id = ${org.id}`);
   const prod = new Map(names.rows.map((p) => [p.id, p]));
   const needs = (recipeId: string) => (book.book.get(recipeId)?.lines ?? []).map((l) => {
-    if (l.subRecipeId) return `${n(l.quantity)} portion(s) de ${r.rows.find((x) => x.id === l.subRecipeId)?.name ?? "préparation"}`;
+    if (l.subRecipeId) return { qty: l.quantity, unit: "portion(s)", name: r.rows.find((x) => x.id === l.subRecipeId)?.name ?? "préparation" };
     const p = prod.get(l.productId!);
-    if (!p) return "";
+    if (!p) return null;
     const du = displayUnit(p.unit);
-    return `${n(l.quantity * (1 + (l.wastePercent ?? 0) / 100) / du.factor)} ${du.label} de ${p.name}`;
-  }).filter(Boolean);
+    return { qty: l.quantity * (1 + (l.wastePercent ?? 0) / 100) / du.factor, unit: du.label, name: p.name };
+  }).filter((x) => x !== null);
   const stocked = r.rows.filter((x) => x.output_product_id);
   const loose = r.rows.filter((x) => !x.output_product_id);
   const recent = await db.execute<Record<string, string | null>>(sql`
