@@ -1,7 +1,8 @@
 "use client";
 
 import { Banknote, HandCoins, Pencil, UserPlus } from "lucide-react";
-import { Field, inputCls } from "@/components/ui/form";
+import { Field } from "@/components/ui/form";
+import { inputCls } from "@/components/ui/styles";
 import { PanelForm } from "@/components/ui/panel-form";
 import { createAdvance, createEmployee, paySalary, updateEmployee } from "./actions";
 

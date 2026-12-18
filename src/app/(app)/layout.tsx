@@ -32,7 +32,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             Données de démonstration — séparées de vos données réelles. Elles seront supprimées à la mise en service.
           </div>
         )}
-        <main className="mx-auto w-full max-w-[1120px] flex-1 px-5 pb-28 pt-8 md:px-10 md:pb-12">{children}</main>
+        <main className="mx-auto w-full max-w-[1120px] flex-1 px-5 pb-28 pt-8 md:px-10 lg:pb-12">{children}</main>
         <TouchKeypad />
       </div>
     </div>

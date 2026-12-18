@@ -1,7 +1,8 @@
 "use client";
 
 import { KeyRound, Pencil, UserPlus } from "lucide-react";
-import { Field, inputCls } from "@/components/ui/form";
+import { Field } from "@/components/ui/form";
+import { inputCls } from "@/components/ui/styles";
 import { PanelForm } from "@/components/ui/panel-form";
 import { changeMyPassword, saveUser } from "./actions";
 

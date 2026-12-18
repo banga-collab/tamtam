@@ -1,7 +1,7 @@
 import { asc, eq } from "drizzle-orm";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import { inputCls } from "@/components/ui/form";
+import { inputCls } from "@/components/ui/styles";
 import { PageForm } from "@/components/ui/page-form";
 import { Badge, Card, Empty, PageHeader, Segmented } from "@/components/ui/primitives";
 import { suppliers } from "@/db/schema";

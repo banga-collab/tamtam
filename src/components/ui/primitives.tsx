@@ -74,7 +74,7 @@ export function LinkButton({ variant, size, className, ...p }: ComponentProps<ty
 /** Segmented control made of links — filters live in the URL, so they are shareable and server-rendered. */
 export function Segmented({ items, active }: { items: { key: string; label: string; href: string }[]; active: string }) {
   return (
-    <div className="inline-flex h-11 max-w-full items-center overflow-x-auto rounded-lg border border-line bg-surface p-1" role="tablist">
+    <div className="inline-flex h-12 max-w-full items-center overflow-x-auto rounded-lg border border-line bg-surface p-1" role="tablist">
       {items.map((i) => (
         <Link
           key={i.key}
@@ -116,5 +116,5 @@ export function Stat({ label, value, sub, tone }: { label: string; value: ReactN
   );
 }
 
-export const th = "h-9 px-4 text-left text-[13px] font-medium uppercase tracking-[0.04em] text-muted first:pl-5 last:pr-5";
-export const td = "h-14 px-4 text-[15px] first:pl-5 last:pr-5";
+export const th = "h-9 px-2.5 xl:px-4 text-left text-[13px] font-medium uppercase tracking-[0.04em] text-muted first:pl-5 last:pr-5";
+export const td = "h-14 px-2.5 xl:px-4 text-[15px] first:pl-5 last:pr-5";

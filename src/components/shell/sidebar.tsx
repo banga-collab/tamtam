@@ -15,7 +15,7 @@ export function Sidebar({ productName, restaurantName, allowed }: { productName:
 
   return (
     <>
-      <aside className="sticky top-0 hidden h-screen w-[248px] shrink-0 flex-col bg-side text-side-ink md:flex">
+      <aside className="sticky top-0 hidden h-screen w-[248px] shrink-0 flex-col bg-side text-side-ink lg:flex">
         <div className="flex h-[72px] shrink-0 items-center gap-3 px-5">
           <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-[16px] font-semibold text-white">{productName.slice(0, 1)}</div>
           <div className="min-w-0">
@@ -63,7 +63,7 @@ export function Sidebar({ productName, restaurantName, allowed }: { productName:
       </aside>
 
       {/* Phone: four shortcuts and the full menu */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-line bg-surface md:hidden" aria-label="Navigation principale">
+      <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-line bg-surface lg:hidden" aria-label="Navigation principale">
         {flat.slice(0, 4).map((item) => {
           const active = isActive(item.href);
           return (

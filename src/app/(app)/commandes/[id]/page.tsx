@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { inputCls } from "@/components/ui/form";
+import { inputCls } from "@/components/ui/styles";
 import { PageForm, PrintButton } from "@/components/ui/page-form";
 import { ActionButton } from "@/components/ui/panel-form";
 import { Badge, Card, PageHeader } from "@/components/ui/primitives";

@@ -2,7 +2,8 @@
 
 import { Minus, Plus, Search, X } from "lucide-react";
 import { useActionState, useEffect, useMemo, useState } from "react";
-import { inputCls, Toast } from "@/components/ui/form";
+import { Toast } from "@/components/ui/form";
+import { inputCls } from "@/components/ui/styles";
 import { Button, Card } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
 import type { FormState } from "@/server/form";

@@ -1,5 +1,5 @@
 import { asc, eq } from "drizzle-orm";
-import { inputCls } from "@/components/ui/form";
+import { inputCls } from "@/components/ui/styles";
 import { PageForm } from "@/components/ui/page-form";
 import { Card, CardHeader, PageHeader } from "@/components/ui/primitives";
 import { categories, expenseCategories, locations } from "@/db/schema";

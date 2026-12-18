@@ -4,7 +4,8 @@ import { ArrowDownToLine, ArrowUpFromLine, ClipboardCheck, Pencil, Plus } from "
 import { useCallback, useState, type ReactNode } from "react";
 import { PanelBody } from "@/components/ui/panel-form";
 import { Button } from "@/components/ui/primitives";
-import { Field, inputCls, SidePanel, Toast } from "@/components/ui/form";
+import { Field, SidePanel, Toast } from "@/components/ui/form";
+import { inputCls } from "@/components/ui/styles";
 import { createProduct, stockCount, stockIn, stockOut, updateProduct, type FormState } from "./actions";
 
 type Action = (s: FormState, f: FormData) => Promise<FormState>;

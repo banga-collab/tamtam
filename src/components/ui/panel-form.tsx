@@ -3,6 +3,7 @@
 import { useActionState, useCallback, useEffect, useState, useTransition, type ReactNode } from "react";
 import { Button } from "@/components/ui/primitives";
 import { SidePanel, Toast } from "@/components/ui/form";
+import { keepOnError } from "@/components/ui/page-form";
 import type { FormState } from "@/server/form";
 
 type Action = (s: FormState, f: FormData) => Promise<FormState>;
@@ -53,7 +54,7 @@ export function PanelBody({ action, submit, hidden, children, onClose, onSuccess
   }, [state, onSuccess]);
   const failed = state && !state.ok ? state : null;
   return (
-    <form action={formAction} className="space-y-5" noValidate>
+    <form onSubmit={keepOnError(formAction)} className="space-y-5" noValidate>
       {hidden && Object.entries(hidden).map(([k, val]) => <input key={k} type="hidden" name={k} value={val} />)}
       {children({ err: failed?.errors ?? {}, v: failed?.values ?? {} })}
       {failed && <p role="alert" className="rounded-lg bg-bad-soft px-3.5 py-2.5 text-[14px] text-bad">{failed.message}</p>}

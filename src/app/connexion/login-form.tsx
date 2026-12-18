@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState } from "react";
-import { Field, inputCls } from "@/components/ui/form";
+import { Field } from "@/components/ui/form";
+import { inputCls } from "@/components/ui/styles";
 import { Button } from "@/components/ui/primitives";
 import { choosePassword, login, type LoginState } from "./actions";
 

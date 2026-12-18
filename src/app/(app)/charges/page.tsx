@@ -124,12 +124,12 @@ export default async function ChargesPage({ searchParams }: PageProps<"/charges"
             />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[520px]">
+              <table className="w-full">
                 <thead className="border-b border-line bg-subtle/50">
                   <tr>
                     <th className={th}>Date</th>
                     <th className={th}>Libellé</th>
-                    <th className={th}>Catégorie</th>
+                    <th className={cn(th, "hidden xl:table-cell")}>Catégorie</th>
                     <th className={cn(th, "text-right")}>Montant</th>
                     <th className={cn(th, "w-10")} />
                   </tr>
@@ -143,8 +143,9 @@ export default async function ChargesPage({ searchParams }: PageProps<"/charges"
                           <span className="font-medium">{e.label}</span>
                           {e.frequency !== "ONE_OFF" && <Badge tone="accent">{e.recurringExpenseId && <Repeat className="size-3" />}{FREQ[e.frequency]}</Badge>}
                         </div>
+                        <div className="text-[13px] text-muted xl:hidden">{catName}</div>
                       </td>
-                      <td className={cn(td, "whitespace-nowrap text-ink-2")}>{catName}</td>
+                      <td className={cn(td, "hidden whitespace-nowrap text-ink-2 xl:table-cell")}>{catName}</td>
                       <td className={cn(td, "num whitespace-nowrap text-right font-medium")}>{mad(Number(e.amount), { decimals: true })}</td>
                       <td className={cn(td, "pr-3")}><span className="flex items-center justify-end"><EditExpense e={{ id: e.id, label: e.label, amount: String(Number(e.amount)), expenseDate: e.expenseDate, categoryId: e.categoryId, frequency: e.frequency, paymentMethod: e.paymentMethod }} categories={cats.map((c) => ({ id: c.id, name: c.name }))} /><DeleteExpense id={e.id} label={e.label} /></span></td>
                     </tr>

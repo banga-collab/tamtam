@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { Settings2 } from "lucide-react";
-import { inputCls } from "@/components/ui/form";
+import { inputCls } from "@/components/ui/styles";
 import { PageForm } from "@/components/ui/page-form";
 import { Card, Empty, LinkButton, PageHeader } from "@/components/ui/primitives";
 import { displayUnit } from "@/domain/stock-ops";

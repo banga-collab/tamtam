@@ -51,7 +51,7 @@ export default async function LossesPage({ searchParams }: PageProps<"/pertes">)
               <li key={w.id} className="flex items-center gap-4 border-b border-line/70 px-5 py-3 last:border-0">
                 <span className="num w-16 shrink-0 text-[14px] text-muted">{dateShort(new Date(w.occurred_at!))}</span>
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2"><Link href={`/produits/${w.product_id}`} className="text-[15px] font-medium hover:underline">{w.name}</Link><Badge tone="bad">{WASTE_REASON[w.reason!] ?? w.reason}</Badge></div>
+                  <div className="flex flex-wrap items-center gap-2"><Link href={`/produits/${w.product_id}`} className="inline-flex min-h-10 items-center text-[15px] font-medium hover:underline">{w.name}</Link><Badge tone="bad">{WASTE_REASON[w.reason!] ?? w.reason}</Badge></div>
                   {(w.notes || w.by_name) && <div className="truncate text-[13.5px] text-muted">{[w.notes, w.by_name].filter(Boolean).join(" · ")}</div>}
                 </div>
                 <div className="text-right">

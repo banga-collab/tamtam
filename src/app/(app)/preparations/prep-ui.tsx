@@ -1,7 +1,8 @@
 "use client";
 
 import { ChefHat, PackagePlus } from "lucide-react";
-import { Field, inputCls } from "@/components/ui/form";
+import { Field } from "@/components/ui/form";
+import { inputCls } from "@/components/ui/styles";
 import { PanelForm } from "@/components/ui/panel-form";
 import { keepInStock, makePreparation } from "./actions";
 

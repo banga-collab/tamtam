@@ -2,7 +2,8 @@
 
 import { Pencil, Plus } from "lucide-react";
 import { useActionState } from "react";
-import { Field, inputCls } from "@/components/ui/form";
+import { Field } from "@/components/ui/form";
+import { inputCls } from "@/components/ui/styles";
 import { PanelForm } from "@/components/ui/panel-form";
 import { Button } from "@/components/ui/primitives";
 import type { FormState } from "@/server/form";

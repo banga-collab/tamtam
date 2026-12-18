@@ -3,7 +3,8 @@
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useActionState, useCallback, useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/primitives";
-import { Field, inputCls, SidePanel, Toast } from "@/components/ui/form";
+import { Field, SidePanel, Toast } from "@/components/ui/form";
+import { inputCls } from "@/components/ui/styles";
 import { PanelForm } from "@/components/ui/panel-form";
 import { createExpense, createRecurring, deleteExpense, updateExpense, type FormState } from "./actions";
 
@@ -91,10 +92,10 @@ export function DeleteExpense({ id, label }: { id: string; label: string }) {
             setToast(r?.message ?? null);
           });
         }}
-        className="grid size-9 place-items-center rounded-lg text-faint transition hover:bg-bad-soft hover:text-bad disabled:opacity-40"
+        className="grid size-11 place-items-center rounded-lg text-faint transition hover:bg-bad-soft hover:text-bad disabled:opacity-40"
         aria-label={`Supprimer ${label}`}
       >
-        <Trash2 className="size-3.5" />
+        <Trash2 className="size-4" />
       </button>
       {toast && <Toast message={toast} tone="ok" onDone={done} />}
     </>
@@ -105,7 +106,7 @@ const PAY: [string, string][] = [["CASH", "Espèces"], ["CARD", "Carte"], ["TRAN
 
 export function EditExpense({ e, categories }: { e: { id: string; label: string; amount: string; expenseDate: string; categoryId: string; frequency: string; paymentMethod: string }; categories: { id: string; name: string }[] }) {
   return (
-    <PanelForm label="Modifier" icon={<Pencil className="size-3.5" />} variant="ghost" size="sm" title="Modifier la charge" action={updateExpense} submit="Enregistrer" hidden={{ expenseId: e.id }}>
+    <PanelForm label={<span className="sr-only xl:not-sr-only">Modifier</span>} icon={<Pencil className="size-4" />} variant="ghost" size="sm" title="Modifier la charge" action={updateExpense} submit="Enregistrer" hidden={{ expenseId: e.id }}>
       {({ err, v }) => (
         <>
           <Field label="Libellé" error={err.label}>
