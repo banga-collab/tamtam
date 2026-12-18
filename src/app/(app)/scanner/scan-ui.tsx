@@ -1,0 +1,302 @@
+"use client";
+
+import { Camera, CameraOff, Keyboard, Minus, Plus, ScanBarcode, Trash2, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { cn } from "@/lib/cn";
+import { addBarcode, removeBarcode, saveScans } from "./actions";
+
+export interface ScanProduct { id: string; name: string; unitLabel: string; unitFactor: number; pack: string; packUnits: number; stock: number }
+export interface ScanCode { id: string; code: string; productId: string; unitsPerScan: number; label: string }
+
+type Mode = "IN" | "OUT";
+interface Line { codeId: string; scans: number }
+
+// Chrome on Android reads barcodes from the camera; other browsers may not.
+interface Detector { detect(source: HTMLVideoElement): Promise<{ rawValue: string }[]> }
+declare global { interface Window { BarcodeDetector?: new (o?: { formats?: string[] }) => Detector } }
+
+const fmt = (v: number) => v.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+const chip = (on: boolean) => cn("h-14 rounded-xl border px-5 text-[16px] font-medium select-none", on ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 active:bg-subtle");
+const clean = (raw: string) => raw.replace(/[\s\u0000-\u001f]/g, "").slice(0, 64);
+
+function beep(ok: boolean) {
+  try {
+    const ctx = new AudioContext();
+    const o = ctx.createOscillator();
+    o.frequency.value = ok ? 1200 : 300;
+    o.connect(ctx.destination);
+    o.start();
+    o.stop(ctx.currentTime + (ok ? 0.08 : 0.25));
+    navigator.vibrate?.(ok ? 40 : [60, 60, 60]);
+  } catch { /* no sound available */ }
+}
+
+export function ScanScreen({ products, codes: initialCodes }: { products: ScanProduct[]; codes: ScanCode[] }) {
+  const [codes, setCodes] = useState(initialCodes);
+  const [mode, setMode] = useState<Mode>("IN");
+  const [lines, setLines] = useState<Line[]>([]);
+  const [typed, setTyped] = useState("");
+  const [typing, setTyping] = useState(false);
+  const [unknown, setUnknown] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pending, start] = useTransition();
+  const input = useRef<HTMLInputElement>(null);
+
+  const byCode = useMemo(() => new Map(codes.map((c) => [c.code, c])), [codes]);
+  const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+
+  const addScan = (codeId: string, d = 1) => setLines((ls) => {
+    const i = ls.findIndex((l) => l.codeId === codeId);
+    if (i < 0) return d > 0 ? [{ codeId, scans: d }, ...ls] : ls;
+    const n = [...ls];
+    const scans = n[i].scans + d;
+    if (scans <= 0) n.splice(i, 1); else n[i] = { codeId, scans };
+    return n;
+  });
+
+  const handle = (raw: string) => {
+    const code = clean(raw);
+    if (code.length < 3) return;
+    setMsg(null);
+    const known = byCode.get(code);
+    if (known) { beep(true); addScan(known.id); }
+    else { beep(false); setUnknown(code); }
+  };
+
+  // Keep the scan field ready: a USB or Bluetooth scanner types the code then Enter.
+  // Read through a ref: a delayed refocus must not steal the focus from the "unknown code" window.
+  const modalOpen = useRef(false);
+  modalOpen.current = !!unknown;
+  const refocus = () => {
+    if (modalOpen.current) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== input.current && active.closest("form, [role=dialog], details")) {
+      if (active.tagName === "INPUT" || active.tagName === "TEXTAREA") return;
+    }
+    input.current?.focus({ preventScroll: true });
+  };
+  useEffect(() => { if (!unknown) input.current?.focus({ preventScroll: true }); }, [unknown, mode, lines.length]);
+
+  // Camera
+  const [cam, setCam] = useState(false);
+  const [camError, setCamError] = useState<string | null>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const handleRef = useRef(handle);
+  handleRef.current = handle;
+  const paused = useRef(false);
+  paused.current = !!unknown;
+  useEffect(() => {
+    if (!cam) return;
+    if (!window.BarcodeDetector) {
+      setCamError("Ce navigateur ne lit pas les codes-barres avec la caméra. Utilisez Chrome sur la tablette Android, ou un lecteur de codes-barres USB ou Bluetooth.");
+      setCam(false);
+      return;
+    }
+    let stream: MediaStream | null = null;
+    let timer: ReturnType<typeof setTimeout>;
+    let last = "";
+    let lastAt = 0;
+    const detector = new window.BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "itf", "code_128", "code_39", "qr_code"] });
+    let stopped = false;
+    const loop = async () => {
+      if (stopped) return;
+      const v = video.current;
+      if (v && v.readyState >= 2 && !paused.current) {
+        try {
+          const found = await detector.detect(v);
+          const value = found[0]?.rawValue;
+          // The same pack stays in front of the camera: count it once every 2 seconds.
+          if (value && (value !== last || Date.now() - lastAt > 2000)) { last = value; lastAt = Date.now(); handleRef.current(value); }
+        } catch { /* frame not ready */ }
+      }
+      timer = setTimeout(loop, 250);
+    };
+    navigator.mediaDevices?.getUserMedia({ video: { facingMode: "environment" }, audio: false })
+      .then((s) => {
+        stream = s;
+        if (video.current) { video.current.srcObject = s; void video.current.play(); }
+        loop();
+      })
+      .catch(() => { setCamError("La caméra n'est pas accessible. Autorisez la caméra pour ce site dans le navigateur (le site doit être ouvert en https)."); setCam(false); });
+    return () => { stopped = true; clearTimeout(timer); stream?.getTracks().forEach((t) => t.stop()); };
+  }, [cam]);
+
+  const rows = lines.map((l) => {
+    const c = codes.find((x) => x.id === l.codeId)!;
+    const p = byId.get(c?.productId ?? "");
+    return c && p ? { l, c, p, units: l.scans * c.unitsPerScan } : null;
+  }).filter((r) => r !== null);
+
+  const save = () => start(async () => {
+    const r = await saveScans({ mode, lines: rows.map((x) => ({ productId: x.p.id, units: x.units })) });
+    setMsg({ ok: r.ok, text: r.message });
+    if (r.ok) setLines([]);
+  });
+
+  return (
+    <div className="space-y-4">
+      <div role="radiogroup" aria-label="Que faites-vous ?" className="grid grid-cols-2 gap-2">
+        <button type="button" role="radio" aria-checked={mode === "IN"} onClick={() => setMode("IN")} className={chip(mode === "IN")}>Entrée — ça arrive</button>
+        <button type="button" role="radio" aria-checked={mode === "OUT"} onClick={() => setMode("OUT")} className={chip(mode === "OUT")}>Sortie — c'est utilisé</button>
+      </div>
+
+      <form onSubmit={(e) => { e.preventDefault(); handle(typed); setTyped(""); }} className="flex flex-wrap gap-2">
+        <label className="flex h-16 min-w-0 flex-1 basis-72 items-center gap-3 rounded-2xl border-2 border-accent/50 bg-surface px-4 focus-within:border-accent">
+          <ScanBarcode className="size-7 shrink-0 text-accent" />
+          <input
+            ref={input} value={typed} onChange={(e) => setTyped(e.target.value)} onBlur={() => setTimeout(refocus, 300)}
+            inputMode={typing ? "text" : "none"} autoComplete="off" aria-label="Code-barres"
+            placeholder={typing ? "Tapez le code puis Entrée" : "Scannez un article…"}
+            className="h-full min-w-0 flex-1 bg-transparent text-[20px] outline-none placeholder:text-faint"
+          />
+        </label>
+        <button type="button" onClick={() => setTyping((t) => !t)} className={cn(chip(typing), "flex items-center gap-2 px-4")} aria-pressed={typing}><Keyboard className="size-5" /> Taper</button>
+        <button type="button" onClick={() => { setCamError(null); setCam((c) => !c); }} className={cn(chip(cam), "flex items-center gap-2 px-4")} aria-pressed={cam}>
+          {cam ? <CameraOff className="size-5" /> : <Camera className="size-5" />} {cam ? "Arrêter" : "Caméra"}
+        </button>
+      </form>
+      {camError && <p role="alert" className="rounded-xl bg-warn-soft px-4 py-3 text-[15px] text-warn">{camError}</p>}
+      {cam && (
+        <div className="relative overflow-hidden rounded-2xl bg-black">
+          <video ref={video} playsInline muted className="mx-auto max-h-[38dvh] w-full object-cover" />
+          <div className="pointer-events-none absolute inset-x-[12%] top-1/2 h-0.5 -translate-y-1/2 bg-red-500/80" />
+          <p className="absolute inset-x-0 bottom-2 text-center text-[14px] text-white/90">Placez le code-barres sur la ligne rouge</p>
+        </div>
+      )}
+
+      {msg && <p role="status" className={cn("rounded-xl px-4 py-3 text-[16px] font-medium", msg.ok ? "bg-ok-soft text-ok" : "bg-bad-soft text-bad")}>{msg.text}</p>}
+
+      <div className="overflow-hidden rounded-2xl border border-line bg-surface">
+        {rows.length === 0 ? (
+          <p className="px-5 py-10 text-center text-[16px] text-muted">
+            {mode === "IN" ? "Scannez chaque pack ou article reçu." : "Scannez ce qui part en cuisine ou au bar."} Chaque scan s'ajoute ici.
+          </p>
+        ) : (
+          <ul>
+            {rows.map(({ l, c, p, units }) => (
+              <li key={l.codeId} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line/70 px-4 py-3 last:border-0">
+                <div className="min-w-0 flex-1 basis-48">
+                  <div className="truncate text-[17px] font-medium">{p.name}</div>
+                  <div className="text-[14px] text-muted">{l.scans} × {c.label} = <span className="num font-semibold text-ink">{fmt(units / p.unitFactor)} {p.unitLabel}</span></div>
+                </div>
+                <button type="button" aria-label="Un scan de moins" onClick={() => addScan(l.codeId, -1)} className="grid size-12 place-items-center rounded-xl border border-line active:bg-subtle">{l.scans === 1 ? <X className="size-5" /> : <Minus className="size-5" />}</button>
+                <span className="num w-8 text-center text-[19px] font-semibold">{l.scans}</span>
+                <button type="button" aria-label="Un scan de plus" onClick={() => addScan(l.codeId, 1)} className="grid size-12 place-items-center rounded-xl border border-line active:bg-subtle"><Plus className="size-5" /></button>
+                <div className="num w-32 text-right text-[13.5px] text-muted">
+                  Stock : {fmt(p.stock / p.unitFactor)} → <span className="font-semibold text-ink">{fmt((p.stock + (mode === "IN" ? units : -units)) / p.unitFactor)}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <button type="button" disabled={rows.length === 0 || pending} onClick={save} className="h-16 w-full rounded-xl bg-accent text-[20px] font-semibold text-white active:opacity-90 disabled:opacity-40">
+        {pending ? "Enregistrement…" : mode === "IN" ? "Valider l'entrée en stock" : "Valider la sortie du stock"}
+      </button>
+      {mode === "IN" && <p className="text-[13.5px] text-muted">L'entrée est valorisée au coût moyen du produit. Pour enregistrer le prix payé, utilisez « Achat rapide ».</p>}
+
+      <KnownCodes codes={codes} byId={byId} onRemove={(id) => { setCodes((cs) => cs.filter((c) => c.id !== id)); setLines((ls) => ls.filter((l) => l.codeId !== id)); }} />
+
+      {unknown && (
+        <NewCode
+          code={unknown} products={products}
+          onCancel={() => setUnknown(null)}
+          onSaved={(c) => { setCodes((cs) => [...cs, c]); setUnknown(null); addScan(c.id); beep(true); }}
+        />
+      )}
+    </div>
+  );
+}
+
+function NewCode({ code, products, onCancel, onSaved }: { code: string; products: ScanProduct[]; onCancel: () => void; onSaved: (c: ScanCode) => void }) {
+  const [q, setQ] = useState("");
+  const [pick, setPick] = useState<ScanProduct | null>(null);
+  const [kind, setKind] = useState<"PACK" | "ONE" | "OTHER">("PACK");
+  const [other, setOther] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const list = products.filter((p) => p.name.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 30);
+  const one = pick && pick.unitLabel === "pièces";
+  const units = !pick ? 0 : kind === "PACK" ? pick.packUnits : kind === "ONE" ? 1 : Number(other.replace(",", ".")) * pick.unitFactor;
+  const label = !pick ? "" : kind === "PACK" ? pick.pack : kind === "ONE" ? "À l'unité" : `${other} ${pick.unitLabel}`;
+  const save = () => start(async () => {
+    if (!pick) return;
+    const r = await addBarcode({ code, productId: pick.id, unitsPerScan: units, label });
+    if (r.ok && r.data) onSaved(r.data); else setErr(r.message);
+  });
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/30 p-3" role="dialog" aria-modal aria-label="Nouveau code-barres">
+      <div className="max-h-full w-full max-w-[520px] overflow-y-auto rounded-2xl border border-line bg-canvas p-4 shadow-pop">
+        <div className="mb-3 flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[18px] font-semibold">Code inconnu</p>
+            <p className="num text-[15px] text-muted">{code}</p>
+            <p className="mt-1 text-[14.5px] text-ink-2">À quel produit correspond-il ? Il sera reconnu tout seul la prochaine fois.</p>
+          </div>
+          <button type="button" aria-label="Fermer" onClick={onCancel} className="grid size-12 shrink-0 place-items-center rounded-xl border border-line bg-surface active:bg-subtle"><X className="size-5" /></button>
+        </div>
+        {!pick ? (
+          <>
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher le produit…" aria-label="Chercher le produit" autoFocus className="mb-2 h-14 w-full rounded-xl border border-line bg-surface px-4 text-[17px] outline-none focus:border-accent" />
+            <div className="grid max-h-[46dvh] gap-1.5 overflow-y-auto">
+              {list.map((p) => (
+                <button type="button" key={p.id} onClick={() => { setPick(p); setKind(p.packUnits > 1 ? "PACK" : "ONE"); }} className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 text-left active:bg-subtle">
+                  <span className="text-[16px] font-medium">{p.name}</span><span className="text-[13.5px] text-muted">{p.pack}</span>
+                </button>
+              ))}
+              {list.length === 0 && <p className="py-6 text-center text-muted">Aucun produit. Créez-le d'abord dans « Stock ».</p>}
+            </div>
+          </>
+        ) : (
+          <>
+            <button type="button" onClick={() => setPick(null)} className="mb-3 flex min-h-14 w-full items-center justify-between rounded-xl border border-accent bg-accent-soft px-4 text-left">
+              <span className="text-[17px] font-semibold">{pick.name}</span><span className="text-[14px] text-accent">Changer</span>
+            </button>
+            <p className="mb-2 text-[15px] font-medium">Ce code est sur :</p>
+            <div className="grid gap-2">
+              {pick.packUnits > 1 && (
+                <button type="button" onClick={() => setKind("PACK")} className={cn(chip(kind === "PACK"), "text-left")}>{pick.pack} = {fmt(pick.packUnits / pick.unitFactor)} {pick.unitLabel}</button>
+              )}
+              {one && <button type="button" onClick={() => setKind("ONE")} className={cn(chip(kind === "ONE"), "text-left")}>Un seul article (1 pièce)</button>}
+              <button type="button" onClick={() => setKind("OTHER")} className={cn(chip(kind === "OTHER"), "text-left")}>Autre quantité</button>
+              {kind === "OTHER" && (
+                <label className="flex items-center gap-3 text-[16px]">
+                  <input value={other} onChange={(e) => setOther(e.target.value)} inputMode="decimal" placeholder="0" autoFocus className="num h-14 w-32 rounded-xl border border-line bg-surface px-3 text-right text-[20px] outline-none focus:border-accent" />
+                  {pick.unitLabel} par scan
+                </label>
+              )}
+            </div>
+            {err && <p role="alert" className="mt-3 rounded-xl bg-bad-soft px-4 py-3 text-[15px] text-bad">{err}</p>}
+            <button type="button" disabled={pending || !(units > 0)} onClick={save} className="mt-3 h-16 w-full rounded-xl bg-accent text-[19px] font-semibold text-white active:opacity-90 disabled:opacity-40">
+              {pending ? "Enregistrement…" : `Enregistrer${units > 0 ? ` : 1 scan = ${fmt(units / pick.unitFactor)} ${pick.unitLabel}` : ""}`}
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function KnownCodes({ codes, byId, onRemove }: { codes: ScanCode[]; byId: Map<string, ScanProduct>; onRemove: (id: string) => void }) {
+  const [, start] = useTransition();
+  if (codes.length === 0) return null;
+  return (
+    <details className="rounded-2xl border border-line bg-surface">
+      <summary className="flex min-h-14 cursor-pointer items-center px-5 text-[16px] font-medium">Codes enregistrés ({codes.length})</summary>
+      <ul className="border-t border-line">
+        {codes.map((c) => {
+          const p = byId.get(c.productId);
+          return (
+            <li key={c.id} className="flex items-center gap-3 border-b border-line/70 px-5 py-2.5 last:border-0">
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[15.5px] font-medium">{p?.name ?? "Produit archivé"} · {c.label}</div>
+                <div className="num text-[13.5px] text-muted">{c.code} · 1 scan = {p ? `${fmt(c.unitsPerScan / p.unitFactor)} ${p.unitLabel}` : c.unitsPerScan}</div>
+              </div>
+              <button type="button" aria-label={`Retirer le code ${c.code}`} onClick={() => { if (confirm("Retirer ce code ?")) start(async () => { const r = await removeBarcode(c.id); if (r.ok) onRemove(c.id); }); }} className="grid size-12 place-items-center rounded-xl border border-line text-muted active:bg-subtle"><Trash2 className="size-5" /></button>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
+  );
+}

@@ -314,6 +314,7 @@ export async function clearBusinessData(db: Database, organizationId: string, ke
     await run(sql`DELETE FROM menu_items WHERE organization_id = ${o}`);
     await run(sql`DELETE FROM stock_movements WHERE organization_id = ${o}`);
     await run(sql`DELETE FROM stock_balances WHERE organization_id = ${o}`);
+    await run(sql`DELETE FROM product_barcodes WHERE organization_id = ${o}`);
     await run(sql`DELETE FROM stock_lots WHERE organization_id = ${o}`);
     await run(sql`DELETE FROM expenses WHERE organization_id = ${o}`);
     await run(sql`DELETE FROM recurring_expenses WHERE organization_id = ${o}`);

@@ -756,3 +756,24 @@ export const auditLogs = pgTable(
   },
   (t) => [index("audit_org_time_idx").on(t.organizationId, t.createdAt)],
 );
+
+/**
+ * Barcodes printed on what arrives: a single bottle and a pack of 12 of the
+ * same water carry different codes, so each code says how many stock units
+ * one scan adds (1 bottle, 12 bottles, 1 000 g…).
+ */
+export const productBarcodes = pgTable(
+  "product_barcodes",
+  {
+    id: id(),
+    organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+    productId: uuid("product_id").notNull().references(() => products.id),
+    code: text("code").notNull(),
+    /** Stock units (g, ml, pc) added or removed by one scan. */
+    unitsPerScan: qty("units_per_scan").notNull(),
+    /** What the code is on, e.g. "Pack 12 × 50 cl" or "Bouteille". */
+    label: text("label").notNull(),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("product_barcodes_org_code_uq").on(t.organizationId, t.code)],
+);

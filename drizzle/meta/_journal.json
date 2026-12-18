@@ -36,6 +36,13 @@
       "when": 1797614275632,
       "tag": "0004_acoustic_yellowjacket",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797619048876,
+      "tag": "0005_smiling_valeria_richards",
+      "breakpoints": true
     }
   ]
 }

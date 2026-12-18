@@ -1,5 +1,5 @@
 import {
-  ArrowLeftRight, BarChart3, Calculator, CalendarClock, ChefHat, ListChecks, Scale, ShoppingBasket, TrendingUp, BookOpen, Boxes, ClipboardCheck, Coffee, CreditCard, LayoutDashboard, type LucideIcon,
+  ArrowLeftRight, BarChart3, Calculator, CalendarClock, ChefHat, ListChecks, Scale, ShoppingBasket, TrendingUp, BookOpen, Boxes, ClipboardCheck, Coffee, LayoutDashboard, ScanBarcode, type LucideIcon,
   Receipt, Settings, ShoppingBag, ShoppingCart, Trash2, Truck, UserCog, Users,
 } from "lucide-react";
 import type { ModuleKey } from "@/domain/permissions";
@@ -31,6 +31,7 @@ export const NAV: { section: string; items: NavItem[] }[] = [
     section: "Stock",
     items: [
       { label: "Stock", href: "/produits", icon: Boxes, module: "stock" },
+      { label: "Scanner", href: "/scanner", icon: ScanBarcode, module: "stock" },
       { label: "Comptage rapide", href: "/comptage", icon: ListChecks, module: "stock" },
       { label: "Écarts", href: "/ecarts", icon: Scale, module: "stock" },
       { label: "Préparations", href: "/preparations", icon: ChefHat, module: "stock" },
@@ -60,7 +61,6 @@ export const NAV: { section: string; items: NavItem[] }[] = [
   {
     section: "Réglages",
     items: [
-      { label: "Caisse Clyo", href: "/clyo", icon: CreditCard, module: "settings" },
       { label: "Équipe et accès", href: "/equipe", icon: UserCog, module: "team" },
       { label: "Paramètres", href: "/parametres", icon: Settings, module: "settings" },
     ],

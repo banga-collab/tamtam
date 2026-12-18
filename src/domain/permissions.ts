@@ -27,7 +27,7 @@ const ROUTES: [string, ModuleKey][] = [
   ["/achat-rapide", "purchases"], ["/prix", "purchases"],
   ["/fournisseurs", "purchases"], ["/commandes", "purchases"],
   ["/recettes", "recipes"],
-  ["/ventes", "sales"], ["/caisse", "sales"], ["/clyo", "settings"],
+  ["/ventes", "sales"], ["/caisse", "sales"], ["/scanner", "stock"],
   ["/charges", "finance"],
   ["/salaires", "payroll"],
   ["/rapports", "reports"],
