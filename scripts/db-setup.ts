@@ -33,6 +33,8 @@ async function seedIfEmpty(db: Database) {
 
 async function main() {
   const url = process.env.DATABASE_URL;
+  // On Vercel the build runs this first: the online database is created and kept up to date on every deploy.
+  if (!url && process.argv.includes("--online-only")) throw new Error("DATABASE_URL manque : ajoutez une base Postgres (Neon) au projet Vercel.");
   if (url) {
     if (process.argv.includes("--reset")) throw new Error("--reset n'efface jamais la base en ligne. Retirez DATABASE_URL pour la base locale.");
     // The local demo password is public (it is in the code): an online database needs its own.

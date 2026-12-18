@@ -10,7 +10,8 @@
         "db:generate": "drizzle-kit generate",
         "db:setup": "tsx scripts/db-setup.ts",
         "db:reset": "tsx scripts/db-setup.ts --reset",
-        "test": "vitest run"
+        "test": "vitest run",
+        "vercel-build": "tsx scripts/db-setup.ts --online-only && next build"
     },
     "dependencies": {
         "@electric-sql/pglite": "^0.6.3",
