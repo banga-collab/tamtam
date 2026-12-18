@@ -87,38 +87,73 @@ export function ScanScreen({ products, codes: initialCodes }: { products: ScanPr
   paused.current = !!unknown;
   useEffect(() => {
     if (!cam) return;
-    if (!window.BarcodeDetector) {
-      setCamError("Ce navigateur ne lit pas les codes-barres avec la caméra. Utilisez Chrome sur la tablette Android, ou un lecteur de codes-barres USB ou Bluetooth.");
+    // The camera only opens on a secure page (https), never on http://192.168…
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+      setCamError("La caméra ne s'ouvre que sur l'adresse sécurisée https://tamtam-chi.vercel.app. Ouvrez le scanner depuis cette adresse.");
       setCam(false);
       return;
     }
-    let stream: MediaStream | null = null;
-    let timer: ReturnType<typeof setTimeout>;
+    let stopped = false;
     let last = "";
     let lastAt = 0;
-    const detector = new window.BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "itf", "code_128", "code_39", "qr_code"] });
-    let stopped = false;
-    const loop = async () => {
-      if (stopped) return;
-      const v = video.current;
-      if (v && v.readyState >= 2 && !paused.current) {
-        try {
-          const found = await detector.detect(v);
-          const value = found[0]?.rawValue;
-          // The same pack stays in front of the camera: count it once every 2 seconds.
-          if (value && (value !== last || Date.now() - lastAt > 2000)) { last = value; lastAt = Date.now(); handleRef.current(value); }
-        } catch { /* frame not ready */ }
-      }
-      timer = setTimeout(loop, 250);
+    // The same pack stays in front of the camera: count it once every 2 seconds.
+    const found = (value: string | undefined) => {
+      if (!value || paused.current || stopped) return;
+      if (value === last && Date.now() - lastAt < 2000) return;
+      last = value; lastAt = Date.now();
+      handleRef.current(value);
     };
-    navigator.mediaDevices?.getUserMedia({ video: { facingMode: "environment" }, audio: false })
-      .then((s) => {
-        stream = s;
-        if (video.current) { video.current.srcObject = s; void video.current.play(); }
+    const failed = (e: unknown) => {
+      if (stopped) return;
+      const name = (e as { name?: string })?.name;
+      setCamError(
+        name === "NotAllowedError" ? "L'accès à la caméra est refusé. Touchez le cadenas à côté de l'adresse, autorisez la caméra, puis réessayez."
+          : name === "NotFoundError" || name === "OverconstrainedError" ? "Aucune caméra trouvée sur cet appareil."
+            : name === "NotReadableError" ? "La caméra est déjà utilisée par une autre application. Fermez-la et réessayez."
+              : "La caméra n'a pas pu démarrer. Réessayez, ou utilisez un lecteur de codes-barres USB ou Bluetooth.",
+      );
+      setCam(false);
+    };
+    const constraints: MediaStreamConstraints = { video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false };
+    let cleanup = () => {};
+
+    (async () => {
+      // Built-in reader (Chrome on Android, Mac) when it knows the usual retail codes; otherwise a reader that works in every browser.
+      let native: Detector | null = null;
+      try {
+        const D = window.BarcodeDetector as (typeof window.BarcodeDetector & { getSupportedFormats?: () => Promise<string[]> }) | undefined;
+        const formats = D && D.getSupportedFormats ? await D.getSupportedFormats() : [];
+        if (D && formats.includes("ean_13")) native = new D({ formats: formats.filter((x) => ["ean_13", "ean_8", "upc_a", "upc_e", "itf", "code_128", "code_39", "qr_code"].includes(x)) });
+      } catch { native = null; }
+
+      if (native) {
+        let stream: MediaStream;
+        try { stream = await navigator.mediaDevices.getUserMedia(constraints); } catch (e) { failed(e); return; }
+        if (stopped) { stream.getTracks().forEach((t) => t.stop()); return; }
+        const v = video.current!;
+        v.srcObject = stream;
+        await v.play().catch(() => {});
+        let timer: ReturnType<typeof setTimeout>;
+        const loop = async () => {
+          if (stopped) return;
+          if (v.readyState >= 2) {
+            try { found((await native!.detect(v))[0]?.rawValue); } catch { /* frame not ready */ }
+          }
+          timer = setTimeout(loop, 200);
+        };
         loop();
-      })
-      .catch(() => { setCamError("La caméra n'est pas accessible. Autorisez la caméra pour ce site dans le navigateur (le site doit être ouvert en https)."); setCam(false); });
-    return () => { stopped = true; clearTimeout(timer); stream?.getTracks().forEach((t) => t.stop()); };
+        cleanup = () => { clearTimeout(timer); stream.getTracks().forEach((t) => t.stop()); };
+      } else {
+        try {
+          const { BrowserMultiFormatReader } = await import("@zxing/browser");
+          const reader = new BrowserMultiFormatReader(undefined, { delayBetweenScanAttempts: 150, delayBetweenScanSuccess: 600 });
+          const controls = await reader.decodeFromConstraints(constraints, video.current!, (result) => { if (result) found(result.getText()); });
+          if (stopped) { controls.stop(); return; }
+          cleanup = () => controls.stop();
+        } catch (e) { failed(e); }
+      }
+    })();
+    return () => { stopped = true; cleanup(); };
   }, [cam]);
 
   const rows = lines.map((l) => {

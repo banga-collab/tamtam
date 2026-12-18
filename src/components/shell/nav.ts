@@ -21,6 +21,7 @@ export const NAV: { section: string; folded?: boolean; items: NavItem[] }[] = [
     items: [
       { label: "Accueil", href: "/", icon: LayoutDashboard, module: "reports" },
       { label: "Caisse", href: "/caisse", icon: Calculator, module: "sales" },
+      { label: "Menu client", href: "/commande", icon: TabletSmartphone, module: "sales" },
       { label: "Scanner", href: "/scanner", icon: ScanBarcode, module: "stock" },
       { label: "Stock", href: "/produits", icon: Boxes, module: "stock" },
       { label: "Achat rapide", href: "/achat-rapide", icon: ShoppingBasket, module: "purchases" },
@@ -32,7 +33,6 @@ export const NAV: { section: string; folded?: boolean; items: NavItem[] }[] = [
     folded: true,
     items: [
       { label: "Ventes", href: "/ventes", icon: ShoppingBag, module: "sales" },
-      { label: "Menu client (tablette)", href: "/commande", icon: TabletSmartphone, module: "sales" },
       { label: "Recettes et menu", href: "/recettes", icon: BookOpen, module: "recipes" },
       { label: "Préparations", href: "/preparations", icon: ChefHat, module: "stock" },
     ],
