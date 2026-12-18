@@ -777,3 +777,28 @@ export const productBarcodes = pgTable(
   },
   (t) => [uniqueIndex("product_barcodes_org_code_uq").on(t.organizationId, t.code)],
 );
+
+/**
+ * Orders placed by customers on the tablet menu. Nothing leaves the stock here:
+ * the till turns an order into a sale when it is paid.
+ */
+export const customerOrders = pgTable(
+  "customer_orders",
+  {
+    id: id(),
+    organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+    restaurantId: uuid("restaurant_id").notNull().references(() => restaurants.id),
+    /** Number of the day shown to the customer, starting at 1. */
+    number: integer("number").notNull(),
+    /** PENDING | PAID | CANCELLED */
+    status: text("status").notNull().default("PENDING"),
+    /** SUR_PLACE | EMPORTER */
+    orderType: text("order_type").notNull(),
+    tableLabel: text("table_label"),
+    lines: jsonb("lines").$type<{ menuItemId: string; name: string; quantity: number; unitPrice: number }[]>().notNull(),
+    total: money("total").notNull(),
+    saleId: uuid("sale_id").references(() => sales.id),
+    ...timestamps,
+  },
+  (t) => [index("customer_orders_org_status_idx").on(t.organizationId, t.status, t.createdAt)],
+);

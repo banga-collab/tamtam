@@ -298,6 +298,7 @@ export async function clearBusinessData(db: Database, organizationId: string, ke
     const run = (q: ReturnType<typeof sql>) => tx.execute(q);
     await run(sql`DELETE FROM pos_events WHERE organization_id = ${o}`);
     await run(sql`DELETE FROM pos_product_mappings WHERE pos_integration_id IN (SELECT id FROM pos_integrations WHERE organization_id = ${o})`);
+    await run(sql`DELETE FROM customer_orders WHERE organization_id = ${o}`);
     await run(sql`DELETE FROM sale_items WHERE sale_id IN (SELECT id FROM sales WHERE organization_id = ${o})`);
     await run(sql`DELETE FROM sales WHERE organization_id = ${o}`);
     await run(sql`DELETE FROM waste_records WHERE organization_id = ${o}`);

@@ -1,9 +1,9 @@
 "use client";
 
 import { Delete, Minus, Percent, Plus, Printer, Trash2, X } from "lucide-react";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { cn } from "@/lib/cn";
-import { checkout, type Ticket } from "./actions";
+import { checkout, pendingOrders, rejectOrder, type PendingOrder, type Ticket } from "./actions";
 
 export interface PosItem { id: string; name: string; category: string; price: number }
 
@@ -38,6 +38,19 @@ function Receipt({ t, restaurant }: { t: Ticket; restaurant: string }) {
   );
 }
 
+function ding() {
+  try {
+    const ctx = new AudioContext();
+    [0, 0.18].forEach((d, i) => {
+      const o = ctx.createOscillator();
+      o.frequency.value = i ? 1320 : 880;
+      o.connect(ctx.destination);
+      o.start(ctx.currentTime + d);
+      o.stop(ctx.currentTime + d + 0.14);
+    });
+  } catch { /* no sound */ }
+}
+
 export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant: string }) {
   const cats = useMemo(() => [...new Set(items.map((i) => i.category))], [items]);
   const [cat, setCat] = useState(cats[0] ?? "");
@@ -51,12 +64,43 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Ticket | null>(null);
   const [pending, start] = useTransition();
+  // Tablet orders: asked every 4 seconds, with a sound when a new one arrives.
+  const [orders, setOrders] = useState<PendingOrder[]>([]);
+  const [orderId, setOrderId] = useState<string | null>(null);
+  const [openOrder, setOpenOrder] = useState<PendingOrder | null>(null);
+  const seen = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const tick = async () => {
+      try {
+        const list = await pendingOrders();
+        if (!alive) return;
+        const fresh = seen.current ? list.filter((o) => !seen.current!.has(o.id)) : [];
+        seen.current = new Set(list.map((o) => o.id));
+        setOrders(list);
+        if (fresh.length) ding();
+      } catch { /* offline for a moment: try again next tick */ }
+    };
+    tick();
+    const t = setInterval(tick, 4000);
+    return () => { alive = false; clearInterval(t); };
+  }, []);
+  const takeOrder = (o: PendingOrder) => {
+    const c = new Map<string, number>();
+    for (const l of o.lines) if (byIdRef.current.has(l.menuItemId)) c.set(l.menuItemId, (c.get(l.menuItemId) ?? 0) + l.quantity);
+    setCart(c); setDisc(null);
+    setOrderType(o.orderType === "EMPORTER" ? "EMPORTER" : "SUR_PLACE");
+    setTable(o.tableLabel ?? "");
+    setOrderId(o.id); setOpenOrder(null); setReceived(""); setMethod("CASH"); setError(null); setPaying(true);
+  };
   const [disc, setDisc] = useState<{ kind: "PERCENT" | "AMOUNT"; value: number } | null>(null);
   const [discOpen, setDiscOpen] = useState(false);
   const [discKind, setDiscKind] = useState<"PERCENT" | "AMOUNT">("PERCENT");
   const [discText, setDiscText] = useState("");
 
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  const byIdRef = useRef(byId);
+  byIdRef.current = byId;
   const lines = [...cart].map(([id, q]) => ({ item: byId.get(id)!, q })).filter((l) => l.item);
   const gross = lines.reduce((a, l) => a + l.item.price * l.q, 0);
   const discount = !disc ? 0 : Math.min(gross, disc.kind === "PERCENT" ? Math.round(gross * disc.value) / 100 : disc.value);
@@ -75,14 +119,14 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
   const change = got === null ? null : Math.round((got - total) * 100) / 100;
   const canPay = method === "CARD" || got === null || (change !== null && change >= 0);
 
-  const reset = () => { setCart(new Map()); setDisc(null); setTable(""); setReceived(""); setMethod("CASH"); setOrderType("SUR_PLACE"); setPaying(false); setError(null); setDone(null); setClientId(newId()); };
+  const reset = () => { setCart(new Map()); setDisc(null); setOrderId(null); setTable(""); setReceived(""); setMethod("CASH"); setOrderType("SUR_PLACE"); setPaying(false); setError(null); setDone(null); setClientId(newId()); };
   const pay = () => start(async () => {
     setError(null);
     const r = await checkout({
-      clientId, discount: disc && discount > 0 ? disc : undefined, paymentMethod: method, orderType, tableLabel: table || undefined, received: method === "CASH" && got !== null ? got : undefined,
+      clientId, orderId: orderId ?? undefined, discount: disc && discount > 0 ? disc : undefined, paymentMethod: method, orderType, tableLabel: table || undefined, received: method === "CASH" && got !== null ? got : undefined,
       lines: lines.map((l) => ({ menuItemId: l.item.id, quantity: l.q })),
     });
-    if (r.ok) setDone(r.ticket); else setError(r.message);
+    if (r.ok) { setDone(r.ticket); if (orderId) setOrders((os) => os.filter((o) => o.id !== orderId)); } else setError(r.message);
   });
   const key = (k: string) => setReceived((v) => typeKey(v, k));
   // Banknotes that cover the total, to tap instead of typing.
@@ -113,6 +157,19 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
     <div className="grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_400px] lg:grid-rows-1">
       {/* Menu */}
       <section className="flex min-h-0 min-w-0 flex-col p-3">
+        {orders.length > 0 && (
+          <div className="mb-3 shrink-0 rounded-2xl border-2 border-accent bg-accent-soft p-2.5" aria-live="polite">
+            <p className="mb-2 px-1 text-[15px] font-semibold text-accent">{orders.length === 1 ? "1 commande de la tablette" : `${orders.length} commandes de la tablette`}</p>
+            <div className="flex gap-2 overflow-x-auto">
+              {orders.map((o) => (
+                <button type="button" key={o.id} onClick={() => setOpenOrder(o)} className="flex h-16 shrink-0 flex-col justify-center rounded-xl border border-accent/40 bg-surface px-4 text-left active:bg-subtle">
+                  <span className="text-[16px] font-semibold">n° {o.number} · {o.orderType === "EMPORTER" ? "À emporter" : o.tableLabel ? `Table ${o.tableLabel}` : "Sur place"}</span>
+                  <span className="num text-[14px] text-muted">{money(o.total)} MAD · {new Date(o.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="flex shrink-0 gap-2 overflow-x-auto pb-3" role="tablist" aria-label="Familles">
           {cats.map((c) => <button type="button" role="tab" aria-selected={cat === c} key={c} className={chip(cat === c)} onClick={() => setCat(c)}>{c}</button>)}
         </div>
@@ -171,6 +228,34 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
           <button type="button" disabled={lines.length === 0} onClick={() => { setPaying(true); setError(null); }} className="h-16 w-full rounded-xl bg-accent text-[20px] font-semibold text-white active:opacity-90 disabled:opacity-40">Encaisser</button>
         </div>
       </aside>
+
+      {/* Tablet order */}
+      {openOrder && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-ink/30 p-3" role="dialog" aria-modal aria-label="Commande de la tablette">
+          <div className="max-h-full w-full max-w-[460px] overflow-y-auto rounded-2xl border border-line bg-canvas p-4 shadow-pop">
+            <div className="mb-3 flex items-start justify-between">
+              <div>
+                <p className="text-[14px] text-muted">Commande de la tablette</p>
+                <p className="text-[24px] font-semibold">n° {openOrder.number} · {openOrder.orderType === "EMPORTER" ? "À emporter" : openOrder.tableLabel ? `Table ${openOrder.tableLabel}` : "Sur place"}</p>
+              </div>
+              <button type="button" aria-label="Fermer" onClick={() => setOpenOrder(null)} className="grid size-12 place-items-center rounded-xl border border-line bg-surface active:bg-subtle"><X className="size-5" /></button>
+            </div>
+            <ul className="mb-3 rounded-xl border border-line bg-surface">
+              {openOrder.lines.map((l, i) => (
+                <li key={i} className="flex justify-between gap-3 border-b border-line/70 px-4 py-2.5 text-[16px] last:border-0">
+                  <span><span className="num font-semibold">{l.quantity} ×</span> {l.name}{!byId.has(l.menuItemId) && <span className="text-bad"> (plus à la carte)</span>}</span>
+                  <span className="num">{money(l.quantity * l.unitPrice)}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mb-3 flex items-baseline justify-between px-1"><span className="text-muted">Total</span><span className="num text-[28px] font-semibold">{money(openOrder.total)} MAD</span></p>
+            <div className="grid grid-cols-[1fr_2fr] gap-2">
+              <button type="button" onClick={() => { const o = openOrder; if (!confirm("Refuser cette commande ?")) return; start(async () => { const r = await rejectOrder(o.id); if (r?.ok) { setOrders((os) => os.filter((x) => x.id !== o.id)); setOpenOrder(null); } }); }} className="h-16 rounded-xl border border-line bg-surface text-[17px] font-medium text-bad active:bg-subtle">Refuser</button>
+              <button type="button" onClick={() => takeOrder(openOrder)} className="h-16 rounded-xl bg-accent text-[19px] font-semibold text-white active:opacity-90">Encaisser</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Discount */}
       {discOpen && (

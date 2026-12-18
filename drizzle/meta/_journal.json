@@ -43,6 +43,13 @@
       "when": 1797619048876,
       "tag": "0005_smiling_valeria_richards",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797619791019,
+      "tag": "0006_wild_carnage",
+      "breakpoints": true
     }
   ]
 }

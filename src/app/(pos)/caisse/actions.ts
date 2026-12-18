@@ -1,9 +1,9 @@
 "use server";
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { auditLogs, menuItems, saleItems, sales } from "@/db/schema";
+import { auditLogs, customerOrders, menuItems, saleItems, sales } from "@/db/schema";
 import { cancelSale, recordSale } from "@/domain/operations";
 import { StockError } from "@/domain/stock";
 import { getContext } from "@/server/context";
@@ -20,6 +20,8 @@ const Schema = z.object({
   tableLabel: z.string().trim().max(20).optional(),
   received: z.number().finite().min(0).max(1_000_000).optional(),
   discount: z.object({ kind: z.enum(["PERCENT", "AMOUNT"]), value: z.number().finite().positive().max(1_000_000) }).optional(),
+  /** The tablet order being paid, if any. */
+  orderId: z.string().uuid().optional(),
 });
 
 export interface Ticket {
@@ -88,6 +90,10 @@ export async function checkout(input: unknown): Promise<{ ok: true; ticket: Tick
     } else {
       await db.insert(auditLogs).values({ organizationId: org.id, userId: user.id, action: "pos.checkout", entityType: "sale", entityId: id, data: { total, paymentMethod: d.paymentMethod, discount } });
     }
+    if (id && d.orderId) {
+      await db.update(customerOrders).set({ status: "PAID", saleId: id, updatedAt: new Date() })
+        .where(and(eq(customerOrders.id, d.orderId), eq(customerOrders.organizationId, org.id), eq(customerOrders.status, "PENDING")));
+    }
     const ticket = id ? await loadTicket(db, org.id, id) : null;
     if (!ticket) return { ok: false, message: "Vente introuvable." };
     refresh();
@@ -110,4 +116,32 @@ export async function voidTicket(saleId: string): Promise<FormState> {
   }
   refresh();
   return { ok: true, message: "Ticket annulé." };
+}
+
+export interface PendingOrder {
+  id: string;
+  number: number;
+  orderType: string;
+  tableLabel: string | null;
+  total: number;
+  at: string;
+  lines: { menuItemId: string; name: string; quantity: number; unitPrice: number }[];
+}
+
+/** Orders sent from the customer tablet and not paid yet. The till asks every few seconds. */
+export async function pendingOrders(): Promise<PendingOrder[]> {
+  const { db, org } = await getContext("sales");
+  const rows = await db.select().from(customerOrders)
+    .where(and(eq(customerOrders.organizationId, org.id), eq(customerOrders.status, "PENDING")))
+    .orderBy(asc(customerOrders.createdAt)).limit(50);
+  return rows.map((o) => ({ id: o.id, number: o.number, orderType: o.orderType, tableLabel: o.tableLabel, total: Number(o.total), at: o.createdAt.toISOString(), lines: o.lines }));
+}
+
+export async function rejectOrder(orderId: string): Promise<FormState> {
+  const { db, org, user } = await getContext("sales");
+  const done = await db.update(customerOrders).set({ status: "CANCELLED", updatedAt: new Date() })
+    .where(and(eq(customerOrders.id, orderId), eq(customerOrders.organizationId, org.id), eq(customerOrders.status, "PENDING"))).returning();
+  if (done.length === 0) return { ok: false, message: "Commande déjà traitée." };
+  await db.insert(auditLogs).values({ organizationId: org.id, userId: user.id, action: "order.reject", entityType: "customer_order", entityId: orderId });
+  return { ok: true, message: "Commande refusée." };
 }
