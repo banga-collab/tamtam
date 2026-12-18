@@ -190,11 +190,12 @@ const G: [RegExp, Guide][] = [
       "Vérifiez le prix du colis.",
       "Touchez « Enregistrer la commande ».",
     ],
-    tip: "La commande n'est pas envoyée au fournisseur : imprimez-la ou envoyez-la vous-même.",
+    tip: "Après l'enregistrement, touchez « Envoyer par WhatsApp » : le message est déjà écrit.",
   }],
   [/^\/commandes\/./, {
-    goal: "Recevoir une livraison et mettre le stock à jour.",
+    goal: "Envoyer la commande au fournisseur, puis recevoir la livraison.",
     steps: [
+      "Touchez « Envoyer par WhatsApp », vérifiez le message, puis envoyez.",
       "Comptez les colis reçus et corrigez le nombre si besoin.",
       "Corrigez le prix si la facture est différente.",
       "Tapez le numéro du bon de livraison.",

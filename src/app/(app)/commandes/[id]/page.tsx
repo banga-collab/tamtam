@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, MessageCircle } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { inputCls } from "@/components/ui/styles";
@@ -11,6 +11,7 @@ import { dateShort, mad, n } from "@/lib/format";
 import { getContext } from "@/server/context";
 import { cancelOrder, receiveOrder } from "../actions";
 import { PO_STATUS } from "@/lib/labels";
+import { waLink } from "@/lib/whatsapp";
 
 export const metadata = { title: "Commande" };
 
@@ -30,6 +31,19 @@ export default async function OrderPage({ params }: PageProps<"/commandes/[id]">
   const st = PO_STATUS[o.status!];
   const open = o.status === "SUBMITTED" || o.status === "PARTIALLY_RECEIVED" || o.status === "DRAFT";
   const total = lines.rows.reduce((a, l) => a + Number(l.quantity) * Number(l.unit_price), 0);
+  // Ready-made order message for the supplier; the person sends it from WhatsApp.
+  const qtyText = (v: string | null) => String(Number(v)).replace(".", ",");
+  const message = [
+    `Bonjour${o.contact_name ? ` ${o.contact_name}` : ""},`,
+    "",
+    `Commande ${o.number} de ${resto.name} :`,
+    ...lines.rows.map((l) => `- ${qtyText(l.quantity)} × ${l.pack} ${l.name}`),
+    "",
+    ...(o.expected ? [`Livraison souhaitée le ${dateShort(o.expected).replace(/\.$/, "")}.`] : []),
+    ...(o.notes ? [`Remarque : ${o.notes}`] : []),
+    "Merci de confirmer la commande.",
+  ].join("\n");
+  const wa = waLink(o.phone, message);
   const price = (v: string | null) => String(Number(v)).replace(".", ",");
 
   return (
@@ -38,7 +52,11 @@ export default async function OrderPage({ params }: PageProps<"/commandes/[id]">
       <PageHeader
         title={`Commande ${o.number}`}
         description={<>{resto.name} → <b className="font-medium text-ink">{o.supplier}</b>{o.contact_name ? ` (${o.contact_name}${o.phone ? `, ${o.phone}` : ""})` : ""} · {dateShort(new Date(o.created_at!))}{o.expected ? ` · livraison prévue le ${dateShort(o.expected)}` : ""}</>}
-        actions={<span className="flex items-center gap-2 print:hidden"><Badge tone={st.tone}>{st.label}</Badge><PrintButton />{o.status === "SUBMITTED" && <ActionButton action={cancelOrder.bind(null, id)} label="Annuler la commande" confirm="Annuler cette commande ?" variant="ghost" size="md" />}</span>}
+        actions={<span className="flex items-center gap-2 print:hidden"><Badge tone={st.tone}>{st.label}</Badge>
+          {open && (wa
+            ? <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#1f9d55] px-4 text-[15px] font-semibold text-white hover:bg-[#1a8a4a] active:opacity-90"><MessageCircle className="size-5" /> Envoyer par WhatsApp</a>
+            : <Link href="/fournisseurs" className="inline-flex h-11 items-center gap-2 rounded-lg border border-line px-4 text-[14px] text-muted hover:text-ink"><MessageCircle className="size-4" /> Ajouter le téléphone du fournisseur pour WhatsApp</Link>)}
+          <PrintButton />{o.status === "SUBMITTED" && <ActionButton action={cancelOrder.bind(null, id)} label="Annuler la commande" confirm="Annuler cette commande ?" variant="ghost" size="md" />}</span>}
       />
       {o.notes && <p className="mb-4 text-[15px] text-ink-2">Remarque : {o.notes}</p>}
 
