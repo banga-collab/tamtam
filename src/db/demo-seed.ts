@@ -178,7 +178,7 @@ export async function seedDemo(db: Database, now = new Date()) {
   const roles = await db.insert(s.roles).values(ROLES.map(([key, name, permissions]) => ({ organizationId: org.id, key, name, permissions }))).returning();
   const roleId = (k: string) => roles.find((r) => r.key === k)!.id;
   // Demo sign-in only. Shown on the sign-in page while the organisation is a demo.
-  const passwordHash = hashPassword("demo1234");
+  const passwordHash = hashPassword(process.env.DEMO_PASSWORD || "demo1234");
   const [owner] = await db.insert(s.users).values([
     { organizationId: org.id, roleId: roleId("OWNER"), name: "Salma Benali", email: "owner@demo.restaurantos.test", passwordHash },
   ]).returning();

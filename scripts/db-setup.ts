@@ -35,6 +35,8 @@ async function main() {
   const url = process.env.DATABASE_URL;
   if (url) {
     if (process.argv.includes("--reset")) throw new Error("--reset n'efface jamais la base en ligne. Retirez DATABASE_URL pour la base locale.");
+    // The local demo password is public (it is in the code): an online database needs its own.
+    if ((process.env.DEMO_PASSWORD ?? "").length < 8) throw new Error("Choisissez d'abord un mot de passe d'au moins 8 caractères dans la variable DEMO_PASSWORD.");
     const pool = createPool(url);
     const db = drizzlePg(pool, { schema });
     await migratePg(db, { migrationsFolder });

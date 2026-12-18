@@ -23,7 +23,8 @@ export default async function LoginPage() {
         <div className="rounded-[var(--radius-card)] border border-line bg-surface p-6 shadow-card">
           <LoginForm />
         </div>
-        {org?.isDemo && (
+        {/* Shown on your own PC only, never on the online site. */}
+        {org?.isDemo && process.env.NODE_ENV !== "production" && (
           <p className="mt-4 rounded-lg bg-warn-soft px-3.5 py-3 text-[13.5px] text-warn">
             Données de démonstration. Compte propriétaire : owner@demo.restaurantos.test — mot de passe : demo1234.
             Autres comptes (même mot de passe) : stock@, cuisine@, caisse@demo.restaurantos.test.
