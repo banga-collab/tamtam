@@ -28,7 +28,7 @@ export default async function ProductPage({ params }: PageProps<"/produits/[id]"
     db.select({ id: suppliers.id, name: suppliers.name }).from(suppliers).where(eq(suppliers.organizationId, org.id)).orderBy(asc(suppliers.name)),
   ]);
   const du = displayUnit(p.unit);
-  const current = `${n(Math.max(0, p.quantity) / du.factor)} ${du.label}`;
+  const current = `${n(p.quantity / du.factor)} ${du.label}${p.quantity < 0 ? " (vendu sans achat saisi : à recompter)" : ""}`;
   const packPrice = p.avgCost * p.factor;
   const facts = [
     { label: "Alerte en dessous de", value: qty(p.minStock, p.unit) },

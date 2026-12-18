@@ -51,7 +51,7 @@ export default async function CountPage({ params }: PageProps<"/inventaires/[id]
                     <li key={x.id} className="flex items-center gap-4 border-b border-line/70 px-5 py-2.5 last:border-0">
                       <label htmlFor={`c_${x.id}`} className="min-w-0 flex-1">
                         <span className="block truncate text-[15px] font-medium">{x.name}</span>
-                        <span className="num text-[13.5px] text-muted">Attendu : {n(Math.max(0, expected))} {du.label}</span>
+                        <span className="num text-[13.5px] text-muted">Attendu : {n(expected)} {du.label}</span>
                       </label>
                       {open ? (
                         <span className="flex items-center gap-2 text-[13.5px] text-muted">

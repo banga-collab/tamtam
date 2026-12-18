@@ -3,6 +3,7 @@
 import { Delete, Minus, Percent, Plus, Printer, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { cn } from "@/lib/cn";
+import { playSound, unlockSound } from "@/lib/sound";
 import { checkout, pendingOrders, rejectOrder, type PendingOrder, type Ticket } from "./actions";
 
 export interface PosItem { id: string; name: string; category: string; price: number }
@@ -38,19 +39,6 @@ function Receipt({ t, restaurant }: { t: Ticket; restaurant: string }) {
   );
 }
 
-function ding() {
-  try {
-    const ctx = new AudioContext();
-    [0, 0.18].forEach((d, i) => {
-      const o = ctx.createOscillator();
-      o.frequency.value = i ? 1320 : 880;
-      o.connect(ctx.destination);
-      o.start(ctx.currentTime + d);
-      o.stop(ctx.currentTime + d + 0.14);
-    });
-  } catch { /* no sound */ }
-}
-
 export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant: string }) {
   const cats = useMemo(() => [...new Set(items.map((i) => i.category))], [items]);
   const [cat, setCat] = useState(cats[0] ?? "");
@@ -78,7 +66,7 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
         const fresh = seen.current ? list.filter((o) => !seen.current!.has(o.id)) : [];
         seen.current = new Set(list.map((o) => o.id));
         setOrders(list);
-        if (fresh.length) ding();
+        if (fresh.length) playSound("order");
       } catch { /* offline for a moment: try again next tick */ }
     };
     tick();
@@ -109,12 +97,12 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
   const discOk = discTyped !== null && discTyped > 0 && (discKind === "PERCENT" ? discTyped <= 100 : discTyped <= gross);
   const typeKey = (v: string, k: string) => k === "back" ? v.slice(0, -1) : k === "," ? (v.includes(",") ? v : (v || "0") + ",") : v.length >= 9 ? v : v + k;
   const count = lines.reduce((a, l) => a + l.q, 0);
-  const add = (id: string, d: number) => setCart((c) => {
+  const add = (id: string, d: number) => { playSound(d > 0 ? "add" : "remove"); setCart((c) => {
     const n = new Map(c);
     const q = (n.get(id) ?? 0) + d;
     if (q <= 0) n.delete(id); else n.set(id, Math.min(999, q));
     return n;
-  });
+  }); };
   const got = received === "" ? null : Number(received.replace(",", "."));
   const change = got === null ? null : Math.round((got - total) * 100) / 100;
   const canPay = method === "CARD" || got === null || (change !== null && change >= 0);
@@ -154,7 +142,7 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
   }
 
   return (
-    <div className="grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_400px] lg:grid-rows-1">
+    <div onPointerDown={unlockSound} className="grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_400px] lg:grid-rows-1">
       {/* Menu */}
       <section className="flex min-h-0 min-w-0 flex-col p-3">
         {orders.length > 0 && (

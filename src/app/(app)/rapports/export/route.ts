@@ -30,7 +30,7 @@ export async function GET(req: Request) {
   } else if (type === "stock") {
     csv = toCsv(["Produit", "Famille", "Quantité", "Unité", "Seuil d'alerte", "Valeur", "Fournisseur"], (await listProducts(db, org.id)).map((p) => {
       const du = displayUnit(p.unit);
-      return [p.name, p.category, Math.max(0, p.quantity) / du.factor, du.label, p.minStock / du.factor, p.value, p.supplier ?? ""];
+      return [p.name, p.category, p.quantity / du.factor, du.label, p.minStock / du.factor, p.value, p.supplier ?? ""];
     }));
   } else if (type === "mouvements") {
     const { rows } = await listMovements(db, org.id, { limit: 5000 });

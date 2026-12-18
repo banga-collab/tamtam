@@ -68,7 +68,7 @@ export default async function SalesPage({ searchParams }: PageProps<"/ventes">) 
                     <div className="mt-0.5 flex gap-1.5"><Badge>{SOURCE[s.source!] ?? s.source}</Badge>{s.status !== "COMPLETED" && <Badge tone="warn">Annulée</Badge>}</div>
                   </div>
                   <span className={s.status === "COMPLETED" ? "num text-[15px] font-semibold" : "num text-[15px] text-faint line-through"}>{mad(Number(s.total), { decimals: true })}</span>
-                  {s.status === "COMPLETED" && <ActionButton action={undoSale.bind(null, s.id!)} label="Annuler" confirm="Annuler ?" variant="ghost" />}
+                  {s.status === "COMPLETED" && <ActionButton action={undoSale.bind(null, s.id!)} label="Annuler" confirm="Annuler cette vente ? Le stock est remis." variant="ghost" />}
                 </li>
               ))}
             </ul>

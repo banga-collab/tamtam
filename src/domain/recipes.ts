@@ -39,7 +39,7 @@ export function expandRecipe(
   acc: Map<string, number> = new Map(),
   path: string[] = [],
   /** Return false to ignore the stock of a preparation and go down to its raw ingredients. */
-  useStocked: (productId: string) => boolean = () => true,
+  takeFromStock: (productId: string) => boolean = () => true,
 ): Map<string, number> {
   if (path.includes(recipeId)) {
     throw new RecipeError(`Boucle de sous-recettes détectée : ${[...path, recipeId].join(" → ")}`);
@@ -57,11 +57,11 @@ export function expandRecipe(
       acc.set(line.productId, round4((acc.get(line.productId) ?? 0) + gross));
     } else if (line.subRecipeId) {
       const sub = book.get(line.subRecipeId);
-      if (sub?.output && sub.yieldQuantity > 0 && useStocked(sub.output.productId)) {
+      if (sub?.output && sub.yieldQuantity > 0 && takeFromStock(sub.output.productId)) {
         const q = (gross / sub.yieldQuantity) * sub.output.quantity;
         acc.set(sub.output.productId, round4((acc.get(sub.output.productId) ?? 0) + q));
       } else {
-        expandRecipe(book, line.subRecipeId, gross, acc, [...path, recipeId], useStocked);
+        expandRecipe(book, line.subRecipeId, gross, acc, [...path, recipeId], takeFromStock);
       }
     } else {
       throw new RecipeError("Ligne de recette sans produit ni sous-recette");

@@ -89,7 +89,8 @@ export default async function ProduitsPage({ searchParams }: PageProps<"/produit
                   </div>
                   {p.status !== "ok" && <Badge tone={p.status === "out" ? "bad" : "accent"} className="max-sm:hidden">{p.status === "out" ? "Rupture" : "Stock bas"}</Badge>}
                   <div className="w-28 shrink-0 text-right">
-                    <div className={cn("num text-[16px] font-semibold", p.status === "out" && "text-bad")}>{qty(Math.max(0, p.quantity), p.unit)}</div>
+                    <div className={cn("num text-[16px] font-semibold", p.status === "out" && "text-bad")}>{qty(p.quantity, p.unit)}</div>
+                    {p.quantity < 0 && <div className="text-[12.5px] text-bad">Vendu sans achat saisi</div>}
                     <div className="num text-[13px] text-muted">{mad(p.value)}</div>
                   </div>
                   <ChevronRight className="size-4 shrink-0 text-faint" />

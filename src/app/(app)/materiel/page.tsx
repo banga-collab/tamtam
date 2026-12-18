@@ -37,7 +37,7 @@ export default async function EquipmentPage() {
                       <div className="num text-[13.5px] text-muted">30 derniers jours : {n(Number(l?.broken ?? 0))} cassés · {n(Number(l?.lost ?? 0))} perdus{l ? ` · ${mad(Number(l.cost))}` : ""}</div>
                     </div>
                     <div className="text-right">
-                      <div className="num text-[17px] font-semibold">{n(Math.max(0, p.quantity))}</div>
+                      <div className="num text-[17px] font-semibold">{n(p.quantity)}</div>
                       <div className="text-[12.5px] text-muted">en service</div>
                     </div>
                     <ChevronRight className="size-4 text-faint" />
