@@ -55,7 +55,7 @@ export default async function CountPage({ params }: PageProps<"/inventaires/[id]
                       </label>
                       {open ? (
                         <span className="flex items-center gap-2 text-[13.5px] text-muted">
-                          <input id={`c_${x.id}`} name={`c_${x.id}`} defaultValue={counted === null ? "" : fmt(counted)} inputMode="decimal" placeholder="—" className={`${inputCls} num w-24 text-right`} />
+                          <input id={`c_${x.id}`} name={`c_${x.id}`} defaultValue={counted === null ? "" : fmt(counted)} inputMode="decimal" placeholder="—" className={cn(inputCls, "num w-24 text-right")} />
                           <span className="w-12">{du.label}</span>
                         </span>
                       ) : (

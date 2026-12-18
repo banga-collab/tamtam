@@ -3,6 +3,7 @@
 import { Plus } from "lucide-react";
 import { Field } from "@/components/ui/form";
 import { inputCls } from "@/components/ui/styles";
+import { cn } from "@/lib/cn";
 import { PanelForm } from "@/components/ui/panel-form";
 import { stockOut } from "../produits/actions";
 
@@ -22,7 +23,7 @@ export function AddLoss({ products, label = "Déclarer une perte", only }: { pro
             </select>
           </Field>
           <Field label="Quantité" error={err.quantity} hint="Dans l'unité indiquée à côté du produit (kg, L ou pièces).">
-            <input name="quantity" defaultValue={v.quantity} inputMode="decimal" className={`${inputCls} num`} aria-invalid={!!err.quantity} />
+            <input name="quantity" defaultValue={v.quantity} inputMode="decimal" className={cn(inputCls, "num")} aria-invalid={!!err.quantity} />
           </Field>
           <Field label="Raison" error={err.reason}>
             <select name="reason" defaultValue={v.reason ?? reasons[0][0]} className={inputCls}>

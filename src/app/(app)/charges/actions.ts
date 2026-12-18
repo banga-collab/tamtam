@@ -17,6 +17,7 @@ const ExpenseSchema = z.object({
   frequency: z.enum(["ONE_OFF", "DAILY", "MONTHLY"]),
   paymentMethod: z.enum(["CASH", "CARD", "TRANSFER", "CHEQUE"]),
   notes: z.string().trim().max(500).optional(),
+  maintenanceItem: z.string().trim().max(60, "60 caractères au plus").optional(),
 });
 
 export async function createExpense(_: FormState, form: FormData): Promise<FormState> {
@@ -34,7 +35,7 @@ export async function createExpense(_: FormState, form: FormData): Promise<FormS
 
   const [row] = await db.insert(expenses).values({
     organizationId: org.id, restaurantId: resto.id, categoryId: d.categoryId, label: d.label, amount: String(d.amount),
-    expenseDate: d.expenseDate, frequency: d.frequency, paymentMethod: d.paymentMethod, notes: d.notes || null, createdBy: user.id,
+    expenseDate: d.expenseDate, frequency: d.frequency, paymentMethod: d.paymentMethod, notes: d.notes || null, maintenanceItem: d.maintenanceItem || null, createdBy: user.id,
   }).returning();
   await db.insert(auditLogs).values({ organizationId: org.id, userId: user.id, action: "expense.create", entityType: "expense", entityId: row.id, data: d });
   revalidatePath("/charges");
@@ -70,7 +71,7 @@ export async function updateExpense(_: FormState, form: FormData): Promise<FormS
   if (!before) return { ok: false, message: "Charge introuvable." };
   await db.update(expenses).set({
     categoryId: d.categoryId, label: d.label, amount: String(d.amount), expenseDate: d.expenseDate, frequency: d.frequency,
-    paymentMethod: d.paymentMethod, updatedAt: new Date(),
+    paymentMethod: d.paymentMethod, maintenanceItem: d.maintenanceItem || null, updatedAt: new Date(),
   }).where(eq(expenses.id, id));
   await db.insert(auditLogs).values({ organizationId: org.id, userId: user.id, action: "expense.update", entityType: "expense", entityId: id, data: { before, after: d } });
   revalidatePath("/charges");

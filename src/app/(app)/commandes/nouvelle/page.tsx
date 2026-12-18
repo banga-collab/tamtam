@@ -2,6 +2,7 @@ import { asc, eq } from "drizzle-orm";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { inputCls } from "@/components/ui/styles";
+import { cn } from "@/lib/cn";
 import { PageForm } from "@/components/ui/page-form";
 import { Badge, Card, Empty, PageHeader, Segmented } from "@/components/ui/primitives";
 import { suppliers } from "@/db/schema";
@@ -35,11 +36,11 @@ export default async function NewOrderPage({ searchParams }: PageProps<"/command
       </div>
       <label className="flex items-center gap-2 text-[13.5px] text-muted">
         Colis
-        <input name={`q_${p.id}`} defaultValue={suggested || ""} inputMode="decimal" placeholder="0" aria-label={`Colis de ${p.name}`} className={`${inputCls} num w-20 text-right`} />
+        <input name={`q_${p.id}`} defaultValue={suggested || ""} inputMode="decimal" placeholder="0" aria-label={`Colis de ${p.name}`} className={cn(inputCls, "num w-20 text-right")} />
       </label>
       <label className="flex items-center gap-2 text-[13.5px] text-muted">
         Prix du colis
-        <input name={`p_${p.id}`} defaultValue={String(Math.round(p.avgCost * p.factor * 100) / 100).replace(".", ",")} inputMode="decimal" aria-label={`Prix du colis de ${p.name}`} className={`${inputCls} num w-28 text-right`} />
+        <input name={`p_${p.id}`} defaultValue={String(Math.round(p.avgCost * p.factor * 100) / 100).replace(".", ",")} inputMode="decimal" aria-label={`Prix du colis de ${p.name}`} className={cn(inputCls, "num w-28 text-right")} />
       </label>
     </li>
   );
@@ -55,7 +56,7 @@ export default async function NewOrderPage({ searchParams }: PageProps<"/command
           <div className="mb-5"><Segmented active={supplier.id} items={sups.map((s) => ({ key: s.id, label: s.name, href: `/commandes/nouvelle?f=${s.id}` }))} /></div>
           <PageForm key={supplier.id} action={createOrder} submit="Enregistrer la commande" hidden={{ supplierId: supplier.id }}>
             <Card className="mb-5 flex flex-wrap items-center gap-4 px-5 py-4">
-              <label className="flex items-center gap-2 text-[14px] text-ink-2">Livraison prévue le <input type="date" name="expectedAt" defaultValue={expected} className={`${inputCls} w-44`} /></label>
+              <label className="flex items-center gap-2 text-[14px] text-ink-2">Livraison prévue le <input type="date" name="expectedAt" defaultValue={expected} className={cn(inputCls, "w-44")} /></label>
               <label className="flex min-w-0 flex-1 items-center gap-2 text-[14px] text-ink-2">Remarque <input name="notes" className={inputCls} /></label>
             </Card>
             <Card className="mb-5 overflow-hidden">

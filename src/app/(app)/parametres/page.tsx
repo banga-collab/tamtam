@@ -1,5 +1,6 @@
 import { asc, eq } from "drizzle-orm";
 import { inputCls } from "@/components/ui/styles";
+import { cn } from "@/lib/cn";
 import { PageForm } from "@/components/ui/page-form";
 import { Card, CardHeader, PageHeader } from "@/components/ui/primitives";
 import { categories, expenseCategories, locations } from "@/db/schema";
@@ -62,7 +63,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/paramet
           <div className="grid gap-4 border-t border-line px-5 py-5 sm:grid-cols-2 lg:grid-cols-3">
             {(Object.keys(DEFAULT_RATES) as (keyof PayrollRates)[]).map((k) => (
               <label key={k} className="block"><span className="mb-1.5 block text-[14px] font-medium text-ink-2">{RATE_LABELS[k]}</span>
-                <input name={k} defaultValue={String(rates[k]).replace(".", ",")} inputMode="decimal" className={`${inputCls} num`} /></label>
+                <input name={k} defaultValue={String(rates[k]).replace(".", ",")} inputMode="decimal" className={cn(inputCls, "num")} /></label>
             ))}
           </div>
         </Card>

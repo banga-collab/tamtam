@@ -5,6 +5,7 @@ import { useActionState, useCallback, useEffect, useState, useTransition } from 
 import { Button } from "@/components/ui/primitives";
 import { Field, SidePanel, Toast } from "@/components/ui/form";
 import { inputCls } from "@/components/ui/styles";
+import { cn } from "@/lib/cn";
 import { PanelForm } from "@/components/ui/panel-form";
 import { createExpense, createRecurring, deleteExpense, updateExpense, type FormState } from "./actions";
 
@@ -35,7 +36,7 @@ export function AddExpense({ categories, defaultDate }: { categories: { id: stri
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Montant (MAD)" error={err.amount}>
-              <input name="amount" defaultValue={v.amount} inputMode="decimal" className={`${inputCls} num`} placeholder="0,00" aria-invalid={!!err.amount} />
+              <input name="amount" defaultValue={v.amount} inputMode="decimal" className={cn(inputCls, "num")} placeholder="0,00" aria-invalid={!!err.amount} />
             </Field>
             <Field label="Date" error={err.expenseDate}>
               <input name="expenseDate" type="date" defaultValue={v.expenseDate ?? defaultDate} className={inputCls} />
@@ -46,6 +47,9 @@ export function AddExpense({ categories, defaultDate }: { categories: { id: stri
               <option value="" disabled>Choisir…</option>
               {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
+          </Field>
+          <Field label="Équipement réparé ou entretenu (facultatif)" error={err.maintenanceItem} hint="Pour une maintenance. Écrivez librement : Machine à café, Frigo, Plomberie…">
+            <input name="maintenanceItem" list="maintenance-items" defaultValue={v.maintenanceItem} maxLength={60} autoComplete="off" className={inputCls} placeholder="Ex. Machine à café" />
           </Field>
           <Field group label="Type" hint="Une charge mensuelle est répartie sur tous les jours du mois dans le résultat quotidien.">
             <div className="grid grid-cols-3 gap-1.5">
@@ -104,7 +108,7 @@ export function DeleteExpense({ id, label }: { id: string; label: string }) {
 
 const PAY: [string, string][] = [["CASH", "Espèces"], ["CARD", "Carte"], ["TRANSFER", "Virement"], ["CHEQUE", "Chèque"]];
 
-export function EditExpense({ e, categories }: { e: { id: string; label: string; amount: string; expenseDate: string; categoryId: string; frequency: string; paymentMethod: string }; categories: { id: string; name: string }[] }) {
+export function EditExpense({ e, categories }: { e: { id: string; label: string; amount: string; expenseDate: string; categoryId: string; frequency: string; paymentMethod: string; maintenanceItem: string | null }; categories: { id: string; name: string }[] }) {
   return (
     <PanelForm label={<span className="sr-only xl:not-sr-only">Modifier</span>} icon={<Pencil className="size-4" />} variant="ghost" size="sm" title="Modifier la charge" action={updateExpense} submit="Enregistrer" hidden={{ expenseId: e.id }}>
       {({ err, v }) => (
@@ -114,7 +118,7 @@ export function EditExpense({ e, categories }: { e: { id: string; label: string;
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Montant (MAD)" error={err.amount}>
-              <input name="amount" defaultValue={v.amount ?? e.amount} inputMode="decimal" className={`${inputCls} num`} aria-invalid={!!err.amount} />
+              <input name="amount" defaultValue={v.amount ?? e.amount} inputMode="decimal" className={cn(inputCls, "num")} aria-invalid={!!err.amount} />
             </Field>
             <Field label="Date" error={err.expenseDate}>
               <input name="expenseDate" type="date" defaultValue={v.expenseDate ?? e.expenseDate} className={inputCls} />
@@ -124,6 +128,9 @@ export function EditExpense({ e, categories }: { e: { id: string; label: string;
             <select name="categoryId" defaultValue={v.categoryId ?? e.categoryId} className={inputCls}>
               {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
+          </Field>
+          <Field label="Équipement réparé ou entretenu (facultatif)" error={err.maintenanceItem} hint="Pour une maintenance. Écrivez librement : Machine à café, Frigo, Plomberie…">
+            <input name="maintenanceItem" list="maintenance-items" defaultValue={v.maintenanceItem ?? e.maintenanceItem ?? ""} maxLength={60} autoComplete="off" className={inputCls} placeholder="Ex. Machine à café" />
           </Field>
           <Field label="Type">
             <select name="frequency" defaultValue={v.frequency ?? (e.frequency === "WEEKLY" ? "ONE_OFF" : e.frequency)} className={inputCls}>
@@ -153,10 +160,10 @@ export function AddRecurring({ categories }: { categories: { id: string; name: s
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Montant (MAD)" error={err.amount}>
-              <input name="amount" defaultValue={v.amount} inputMode="decimal" className={`${inputCls} num`} aria-invalid={!!err.amount} />
+              <input name="amount" defaultValue={v.amount} inputMode="decimal" className={cn(inputCls, "num")} aria-invalid={!!err.amount} />
             </Field>
             <Field label="Jour du mois" error={err.dayOfMonth}>
-              <input name="dayOfMonth" defaultValue={v.dayOfMonth ?? "1"} inputMode="numeric" className={`${inputCls} num`} aria-invalid={!!err.dayOfMonth} />
+              <input name="dayOfMonth" defaultValue={v.dayOfMonth ?? "1"} inputMode="numeric" className={cn(inputCls, "num")} aria-invalid={!!err.dayOfMonth} />
             </Field>
           </div>
           <Field label="Catégorie" error={err.categoryId}>

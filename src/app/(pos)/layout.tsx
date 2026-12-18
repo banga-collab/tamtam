@@ -1,5 +1,6 @@
 import { ArrowLeft, ClipboardList, Lock, ShoppingBag } from "lucide-react";
 import Link from "next/link";
+import { PageGuide } from "@/components/shell/page-guide";
 import { TouchKeypad } from "@/components/ui/touch-keypad";
 import { getContext } from "@/server/context";
 
@@ -18,6 +19,7 @@ export default async function PosLayout({ children }: LayoutProps<"/">) {
         <Link href="/caisse" className={link}><ShoppingBag className="size-5" /><span className="hidden md:inline">Vente</span></Link>
         <Link href="/caisse/tickets" className={link}><ClipboardList className="size-5" /><span className="hidden md:inline">Tickets du jour</span></Link>
         <Link href="/caisse/cloture" className={link}><Lock className="size-5" /><span className="hidden md:inline">Clôture</span></Link>
+        <PageGuide floating />
       </header>
       <main className="min-h-0 flex-1 overflow-y-auto print:overflow-visible">{children}</main>
       <TouchKeypad />

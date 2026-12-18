@@ -1,4 +1,5 @@
 import { TouchKeypad } from "@/components/ui/touch-keypad";
+import { PageGuide } from "@/components/shell/page-guide";
 import { Sidebar } from "@/components/shell/sidebar";
 import { Topbar, type TopbarAlert } from "@/components/shell/topbar";
 import { MODULES } from "@/domain/permissions";
@@ -32,7 +33,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             Données de démonstration — séparées de vos données réelles. Elles seront supprimées à la mise en service.
           </div>
         )}
-        <main className="mx-auto w-full max-w-[1120px] flex-1 px-5 pb-28 pt-8 md:px-10 lg:pb-12">{children}</main>
+        <main className="mx-auto w-full max-w-[1120px] flex-1 px-5 pb-28 pt-8 md:px-10 lg:pb-12"><PageGuide className="mb-5" />{children}</main>
         <TouchKeypad />
       </div>
     </div>

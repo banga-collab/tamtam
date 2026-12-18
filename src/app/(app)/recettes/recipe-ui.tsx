@@ -3,6 +3,7 @@
 import { Pencil, Plus } from "lucide-react";
 import { Field } from "@/components/ui/form";
 import { inputCls } from "@/components/ui/styles";
+import { cn } from "@/lib/cn";
 import { PanelForm } from "@/components/ui/panel-form";
 import { createRecipe, updateMenuItem } from "./actions";
 
@@ -29,7 +30,7 @@ export function AddRecipe({ categories }: { categories: string[] }) {
             <datalist id="menu-cats">{categories.map((c) => <option key={c} value={c} />)}</datalist>
           </Field>
           <Field label="Prix de vente (MAD)" error={err.sellingPrice}>
-            <input name="sellingPrice" defaultValue={v.sellingPrice} inputMode="decimal" className={`${inputCls} num`} aria-invalid={!!err.sellingPrice} />
+            <input name="sellingPrice" defaultValue={v.sellingPrice} inputMode="decimal" className={cn(inputCls, "num")} aria-invalid={!!err.sellingPrice} />
           </Field>
         </>
       )}
@@ -53,10 +54,10 @@ export function EditMenuItem({ r }: { r: { recipeId: string; name: string; menuC
                 <input name="menuCategory" defaultValue={v.menuCategory ?? r.menuCategory} className={inputCls} />
               </Field>
               <Field label="Prix de vente (MAD)" error={err.sellingPrice}>
-                <input name="sellingPrice" defaultValue={v.sellingPrice ?? r.sellingPrice} inputMode="decimal" className={`${inputCls} num`} />
+                <input name="sellingPrice" defaultValue={v.sellingPrice ?? r.sellingPrice} inputMode="decimal" className={cn(inputCls, "num")} />
               </Field>
               <Field label="Description pour les clients (facultatif)" error={err.description}>
-                <textarea name="description" defaultValue={v.description ?? r.description ?? ""} rows={3} maxLength={200} placeholder="Ex. : œufs brouillés, pain maison, jus d'orange pressé" className={`${inputCls} h-auto py-2.5`} />
+                <textarea name="description" defaultValue={v.description ?? r.description ?? ""} rows={3} maxLength={200} placeholder="Ex. : œufs brouillés, pain maison, jus d'orange pressé" className={cn(inputCls, "h-auto py-2.5")} />
               </Field>
             </>
           )}

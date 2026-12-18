@@ -3,6 +3,7 @@
 import { Pencil, Plus } from "lucide-react";
 import { Field } from "@/components/ui/form";
 import { inputCls } from "@/components/ui/styles";
+import { cn } from "@/lib/cn";
 import { PanelForm } from "@/components/ui/panel-form";
 import { saveSupplier } from "./actions";
 
@@ -36,7 +37,7 @@ export function SupplierForm({ s }: { s?: SupplierValues }) {
               <input name="paymentTerms" defaultValue={v.paymentTerms ?? s?.paymentTerms} className={inputCls} />
             </Field>
             <Field label="Délai de livraison (jours)" error={err.leadTimeDays}>
-              <input name="leadTimeDays" defaultValue={v.leadTimeDays ?? s?.leadTimeDays ?? "2"} inputMode="numeric" className={`${inputCls} num`} />
+              <input name="leadTimeDays" defaultValue={v.leadTimeDays ?? s?.leadTimeDays ?? "2"} inputMode="numeric" className={cn(inputCls, "num")} />
             </Field>
           </div>
           <Field label="Remarque">

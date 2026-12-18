@@ -663,6 +663,8 @@ export const expenses = pgTable(
     recurringExpenseId: uuid("recurring_expense_id").references(() => recurringExpenses.id),
     reference: text("reference"),
     notes: text("notes"),
+    /** Maintenance: the equipment repaired or serviced, free text (« Machine à café », « Frigo »…). */
+    maintenanceItem: text("maintenance_item"),
     createdBy: uuid("created_by").references(() => users.id),
     ...timestamps,
   },

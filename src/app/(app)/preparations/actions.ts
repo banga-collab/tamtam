@@ -8,7 +8,7 @@ import { cancelProduction, keepPreparationInStock, produce } from "@/domain/stoc
 import { getContext } from "@/server/context";
 import { data, invalid, refused, type FormState } from "@/server/form";
 
-const refresh = () => { for (const p of ["/preparations", "/produits", "/mouvements", "/a-utiliser", "/recettes", "/"]) revalidatePath(p); };
+const refresh = () => { for (const p of ["/preparations", "/produits", "/mouvements", "/recettes", "/"]) revalidatePath(p); };
 const UNITS = { kg: ["g", 1000], L: ["ml", 1000], pc: ["pc", 1] } as const;
 
 const KeepSchema = z.object({

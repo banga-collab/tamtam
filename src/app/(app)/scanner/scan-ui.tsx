@@ -16,6 +16,8 @@ interface Line { codeId: string; scans: number }
 interface Detector { detect(source: HTMLVideoElement): Promise<{ rawValue: string }[]> }
 declare global { interface Window { BarcodeDetector?: new (o?: { formats?: string[] }) => Detector } }
 
+/** "pièces" → "pièce" after the number 1; kg and L stay as they are. */
+const one = (unit: string) => unit.replace(/s$/, "");
 const fmt = (v: number) => v.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 const chip = (on: boolean) => cn("h-14 rounded-xl border px-5 text-[16px] font-medium select-none", on ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 active:bg-subtle");
 const clean = (raw: string) => raw.replace(/[\s\u0000-\u001f]/g, "").slice(0, 64);
@@ -32,6 +34,19 @@ export function ScanScreen({ products, codes: initialCodes }: { products: ScanPr
   const input = useRef<HTMLInputElement>(null);
 
   const byCode = useMemo(() => new Map(codes.map((c) => [c.code, c])), [codes]);
+  // Products without a barcode, picked from the list: one "virtual code" per product and size.
+  const [manual, setManual] = useState<ScanCode[]>([]);
+  const [picked, setPicked] = useState("");
+  const allCodes = useMemo(() => [...codes, ...manual], [codes, manual]);
+  const addManual = (p: ScanProduct, kind: "pack" | "unit") => {
+    const id = `${kind}:${p.id}`;
+    if (!manual.some((m) => m.id === id)) {
+      setManual((ms) => [...ms, { id, code: id, productId: p.id, unitsPerScan: kind === "pack" ? p.packUnits : p.unitFactor, label: kind === "pack" ? p.pack : `1 ${one(p.unitLabel)}` }]);
+    }
+    playSound("scan");
+    setMsg(null);
+    addScan(id);
+  };
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
 
   const addScan = (codeId: string, d = 1) => setLines((ls) => {
@@ -59,9 +74,8 @@ export function ScanScreen({ products, codes: initialCodes }: { products: ScanPr
   const refocus = () => {
     if (modalOpen.current) return;
     const active = document.activeElement;
-    if (active && active !== document.body && active !== input.current && active.closest("form, [role=dialog], details")) {
-      if (active.tagName === "INPUT" || active.tagName === "TEXTAREA") return;
-    }
+    // Never take the focus from a list or a field the person is using.
+    if (active && active !== input.current && ["INPUT", "TEXTAREA", "SELECT"].includes(active.tagName)) return;
     input.current?.focus({ preventScroll: true });
   };
   useEffect(() => { if (!unknown) input.current?.focus({ preventScroll: true }); }, [unknown, mode, lines.length]);
@@ -146,7 +160,7 @@ export function ScanScreen({ products, codes: initialCodes }: { products: ScanPr
   }, [cam]);
 
   const rows = lines.map((l) => {
-    const c = codes.find((x) => x.id === l.codeId)!;
+    const c = allCodes.find((x) => x.id === l.codeId)!;
     const p = byId.get(c?.productId ?? "");
     return c && p ? { l, c, p, units: l.scans * c.unitsPerScan } : null;
   }).filter((r) => r !== null);
@@ -179,6 +193,27 @@ export function ScanScreen({ products, codes: initialCodes }: { products: ScanPr
           {cam ? <CameraOff className="size-5" /> : <Camera className="size-5" />} {cam ? "Arrêter" : "Caméra"}
         </button>
       </form>
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface p-3">
+        <label htmlFor="sans-code" className="w-full text-[14px] font-medium text-ink-2">Sans code-barres : choisissez le produit</label>
+        <select id="sans-code" value={picked} onChange={(e) => setPicked(e.target.value)} className="h-14 min-w-0 flex-1 basis-60 rounded-xl border border-line bg-surface px-3 text-[17px]">
+          <option value="">— Choisir un produit —</option>
+          {[...products].sort((a, b) => a.name.localeCompare(b.name, "fr")).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+        {(() => {
+          const p = byId.get(picked);
+          if (!p) return null;
+          return (
+            <>
+              {p.packUnits > 1 && p.packUnits !== p.unitFactor && (
+                <button type="button" onClick={() => addManual(p, "pack")} className="h-14 rounded-xl bg-accent px-4 text-[16px] font-semibold text-white active:opacity-90">
+                  + 1 {p.pack} <span className="font-normal opacity-80">({fmt(p.packUnits / p.unitFactor)} {p.unitLabel})</span>
+                </button>
+              )}
+              <button type="button" onClick={() => addManual(p, "unit")} className="h-14 rounded-xl border border-accent px-4 text-[16px] font-semibold text-accent active:bg-accent-soft">+ 1 {one(p.unitLabel)}</button>
+            </>
+          );
+        })()}
+      </div>
       {camError && <p role="alert" className="rounded-xl bg-warn-soft px-4 py-3 text-[15px] text-warn">{camError}</p>}
       {cam && (
         <div className="relative overflow-hidden rounded-2xl bg-black">

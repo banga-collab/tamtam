@@ -4,6 +4,7 @@ import { Pencil, Plus } from "lucide-react";
 import { useActionState } from "react";
 import { Field } from "@/components/ui/form";
 import { inputCls } from "@/components/ui/styles";
+import { cn } from "@/lib/cn";
 import { PanelForm } from "@/components/ui/panel-form";
 import { Button } from "@/components/ui/primitives";
 import type { FormState } from "@/server/form";
@@ -33,7 +34,7 @@ export function StartReal() {
     <form action={action} className="mt-4 flex flex-wrap items-end gap-3">
       <label className="block">
         <span className="mb-1.5 block text-[14px] font-medium text-ink-2">Pour confirmer, tapez EFFACER</span>
-        <input name="confirm" autoComplete="off" className={`${inputCls} w-48`} />
+        <input name="confirm" autoComplete="off" className={cn(inputCls, "w-48")} />
       </label>
       <Button type="submit" variant="danger" className="border border-bad/30" disabled={pending}>{pending ? "Effacement…" : "Tout effacer et commencer"}</Button>
       {state && !state.ok && <p role="alert" className="w-full text-[14px] text-bad">{state.message}</p>}

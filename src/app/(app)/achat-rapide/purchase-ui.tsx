@@ -65,7 +65,7 @@ export function QuickPurchase({ products, suppliers }: { products: BuyProduct[];
         </div>
         <label className="relative block">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-faint" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un produit" aria-label="Chercher un produit" className={`${inputCls} h-12 pl-11 text-[16px]`} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un produit" aria-label="Chercher un produit" className={cn(inputCls, "h-12 pl-11 text-[16px]")} />
         </label>
         <div className="flex gap-2 overflow-x-auto pb-1">
           <button type="button" className={chip(cat === "")} onClick={() => setCat("")}>Tout</button>
@@ -104,20 +104,20 @@ export function QuickPurchase({ products, suppliers }: { products: BuyProduct[];
                     </div>
                     <div className="flex items-center gap-2">
                       <button type="button" aria-label="Moins" onClick={() => step(l, -1)} className="grid size-12 shrink-0 place-items-center rounded-xl border border-line active:bg-subtle"><Minus className="size-5" /></button>
-                      <input value={l.qty} onChange={(e) => patch(l.id, { qty: e.target.value })} inputMode="decimal" placeholder="0" aria-label={`Quantité de ${p.name} (${p.unit})`} className={`${inputCls} num h-12 min-w-0 text-center text-[18px]`} />
+                      <input value={l.qty} onChange={(e) => patch(l.id, { qty: e.target.value })} inputMode="decimal" placeholder="0" aria-label={`Quantité de ${p.name} (${p.unit})`} className={cn(inputCls, "num h-12 min-w-0 text-center text-[18px]")} />
                       <button type="button" aria-label="Plus" onClick={() => step(l, 1)} className="grid size-12 shrink-0 place-items-center rounded-xl border border-line active:bg-subtle"><Plus className="size-5" /></button>
                       <span className="w-12 shrink-0 text-[14px] text-muted">{p.unit}</span>
                     </div>
                     <label className="mt-2 flex items-center gap-2">
                       <span className="w-24 shrink-0 text-[14px] text-muted">Prix payé</span>
                       <input value={l.total} onChange={(e) => patch(l.id, { total: e.target.value })} inputMode="decimal"
-                        placeholder={p.usual > 0 && num(l.qty) > 0 ? `≈ ${money(p.usual * num(l.qty))}` : "0,00"} aria-label={`Prix payé pour ${p.name}`} className={`${inputCls} num h-12 min-w-0 text-right text-[18px]`} />
+                        placeholder={p.usual > 0 && num(l.qty) > 0 ? `≈ ${money(p.usual * num(l.qty))}` : "0,00"} aria-label={`Prix payé pour ${p.name}`} className={cn(inputCls, "num h-12 min-w-0 text-right text-[18px]")} />
                       <span className="w-12 shrink-0 text-[14px] text-muted">MAD</span>
                     </label>
                     {p.datable && (
                       <label className="mt-2 flex items-center gap-2">
                         <span className="w-24 shrink-0 text-[14px] text-muted">À utiliser avant</span>
-                        <input type="date" value={l.expiry} onChange={(e) => patch(l.id, { expiry: e.target.value })} aria-label={`Date limite de ${p.name}`} className={`${inputCls} h-12 min-w-0`} />
+                        <input type="date" value={l.expiry} onChange={(e) => patch(l.id, { expiry: e.target.value })} aria-label={`Date limite de ${p.name}`} className={cn(inputCls, "h-12 min-w-0")} />
                       </label>
                     )}
                   </li>

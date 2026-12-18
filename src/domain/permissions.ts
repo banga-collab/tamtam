@@ -23,7 +23,7 @@ export function can(permissions: string[], key: ModuleKey): boolean {
 /** Which module a page belongs to. Longest prefix wins. */
 const ROUTES: [string, ModuleKey][] = [
   ["/produits", "stock"], ["/mouvements", "stock"], ["/inventaires", "stock"], ["/pertes", "stock"], ["/materiel", "stock"],
-  ["/comptage", "stock"], ["/ecarts", "stock"], ["/preparations", "stock"], ["/a-utiliser", "stock"],
+  ["/comptage", "stock"], ["/ecarts", "stock"], ["/preparations", "stock"],
   ["/achat-rapide", "purchases"], ["/prix", "purchases"],
   ["/fournisseurs", "purchases"], ["/commandes", "purchases"],
   ["/recettes", "recipes"],

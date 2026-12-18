@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { inputCls } from "@/components/ui/styles";
+import { cn } from "@/lib/cn";
 import { PageForm } from "@/components/ui/page-form";
 import { ActionButton } from "@/components/ui/panel-form";
 import { Badge, Card, PageHeader, Stat } from "@/components/ui/primitives";
@@ -70,19 +71,19 @@ export default async function RecipePage({ params }: PageProps<"/recettes/[id]">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-subtle/60 px-5 py-3">
             <h2 className="text-[15px] font-medium">Ingrédients</h2>
             <label className="flex items-center gap-2 text-[14px] text-ink-2">Cette recette donne
-              <input name="yieldQuantity" defaultValue={String(def?.yieldQuantity ?? 1).replace(".", ",")} inputMode="decimal" className={`${inputCls} num w-20 text-right`} /> portions
+              <input name="yieldQuantity" defaultValue={String(def?.yieldQuantity ?? 1).replace(".", ",")} inputMode="decimal" className={cn(inputCls, "num w-20 text-right")} /> portions
             </label>
           </div>
           <ul>
             {rows.map((l, i) => (
               <li key={i} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line/70 px-5 py-2.5 last:border-0">
-                <select name={`ref_${i}`} defaultValue={l?.ref ?? ""} aria-label="Ingrédient" className={`${inputCls} min-w-0 flex-1 basis-56`}>{options}</select>
+                <select name={`ref_${i}`} defaultValue={l?.ref ?? ""} aria-label="Ingrédient" className={cn(inputCls, "min-w-0 flex-1 basis-56")}>{options}</select>
                 <label className="flex items-center gap-2 text-[13.5px] text-muted">Quantité
-                  <input name={`qty_${i}`} defaultValue={l ? String(l.quantity).replace(".", ",") : ""} placeholder="0" inputMode="decimal" className={`${inputCls} num w-24 text-right`} />
+                  <input name={`qty_${i}`} defaultValue={l ? String(l.quantity).replace(".", ",") : ""} placeholder="0" inputMode="decimal" className={cn(inputCls, "num w-24 text-right")} />
                   <span className="w-12">{l ? unitOf(l.ref) : ""}</span>
                 </label>
                 <label className="flex items-center gap-2 text-[13.5px] text-muted">Perte %
-                  <input name={`waste_${i}`} defaultValue={l?.wastePercent ? String(l.wastePercent).replace(".", ",") : ""} placeholder="0" inputMode="decimal" className={`${inputCls} num w-16 text-right`} />
+                  <input name={`waste_${i}`} defaultValue={l?.wastePercent ? String(l.wastePercent).replace(".", ",") : ""} placeholder="0" inputMode="decimal" className={cn(inputCls, "num w-16 text-right")} />
                 </label>
                 <span className="num w-24 text-right text-[14px] text-ink-2">{l ? mad(lineCost(l) / (def?.yieldQuantity || 1), { decimals: true }) : ""}</span>
               </li>

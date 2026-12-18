@@ -73,7 +73,7 @@ export default async function QuickCountPage({ searchParams }: PageProps<"/compt
                       <span className="block text-[17px] font-medium">{p.name}</span>
                       <span className="text-[13.5px] text-muted">{ago(p.last_count)}</span>
                     </label>
-                    <input id={`c_${p.id}`} name={`c_${p.id}`} inputMode="decimal" placeholder="—" autoComplete="off" className={`${inputCls} num h-14 w-28 text-center text-[20px]`} />
+                    <input id={`c_${p.id}`} name={`c_${p.id}`} inputMode="decimal" placeholder="—" autoComplete="off" className={cn(inputCls, "num h-14 w-28 text-center text-[20px]")} />
                     <span className="w-14 text-[15px] text-muted">{du.label}</span>
                   </li>
                 );

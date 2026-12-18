@@ -1,5 +1,5 @@
 import {
-  ArrowLeftRight, BarChart3, Calculator, CalendarClock, ChefHat, ListChecks, Scale, ShoppingBasket, TrendingUp, BookOpen, Boxes, ClipboardCheck, Coffee, LayoutDashboard, ScanBarcode, TabletSmartphone, type LucideIcon,
+  ArrowLeftRight, BarChart3, Calculator, ChefHat, ListChecks, Scale, ShoppingBasket, TrendingUp, BookOpen, Boxes, ClipboardCheck, Coffee, LayoutDashboard, ScanBarcode, TabletSmartphone, type LucideIcon,
   Receipt, Settings, ShoppingBag, ShoppingCart, Trash2, Truck, UserCog, Users,
 } from "lucide-react";
 import type { ModuleKey } from "@/domain/permissions";
@@ -42,7 +42,6 @@ export const NAV: { section: string; folded?: boolean; items: NavItem[] }[] = [
     folded: true,
     items: [
       { label: "Écarts", href: "/ecarts", icon: Scale, module: "stock" },
-      { label: "À utiliser en premier", href: "/a-utiliser", icon: CalendarClock, module: "stock" },
       { label: "Pertes", href: "/pertes", icon: Trash2, module: "stock" },
       { label: "Inventaires", href: "/inventaires", icon: ClipboardCheck, module: "stock" },
       { label: "Historique", href: "/mouvements", icon: ArrowLeftRight, module: "stock" },

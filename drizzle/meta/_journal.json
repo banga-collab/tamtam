@@ -57,6 +57,13 @@
       "when": 1797620090142,
       "tag": "0007_jittery_jubilee",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797626778297,
+      "tag": "0008_omniscient_jubilee",
+      "breakpoints": true
     }
   ]
 }

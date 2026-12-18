@@ -2,6 +2,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { inputCls } from "@/components/ui/styles";
+import { cn } from "@/lib/cn";
 import { PageForm } from "@/components/ui/page-form";
 import { Card, Empty, LinkButton, PageHeader } from "@/components/ui/primitives";
 import { menuItems } from "@/db/schema";
@@ -26,7 +27,7 @@ export default async function EnterSalesPage({ searchParams }: PageProps<"/vente
         <Card><Empty title="La carte est vide" text="Ajoutez d'abord vos plats." action={<LinkButton href="/recettes" variant="primary">Aller aux recettes</LinkButton>} /></Card>
       ) : (
         <PageForm action={enterSales} submit="Enregistrer les ventes"
-          secondary={<label className="flex items-center gap-2 text-[14px] text-ink-2">Date <input type="date" name="date" defaultValue={day} max={today} className={`${inputCls} w-44`} /></label>}>
+          secondary={<label className="flex items-center gap-2 text-[14px] text-ink-2">Date <input type="date" name="date" defaultValue={day} max={today} className={cn(inputCls, "w-44")} /></label>}>
           <div className="space-y-5">
             {cats.map((c) => (
               <Card key={c} className="overflow-hidden">
@@ -38,7 +39,7 @@ export default async function EnterSalesPage({ searchParams }: PageProps<"/vente
                         <span className="block truncate text-[15px]">{m.name}</span>
                         <span className="num text-[13px] text-muted">{mad(Number(m.sellingPrice), { decimals: true })}</span>
                       </label>
-                      <input id={`q_${m.id}`} name={`q_${m.id}`} inputMode="numeric" placeholder="0" className={`${inputCls} num w-20 text-right`} />
+                      <input id={`q_${m.id}`} name={`q_${m.id}`} inputMode="numeric" placeholder="0" className={cn(inputCls, "num w-20 text-right")} />
                     </li>
                   ))}
                 </ul>

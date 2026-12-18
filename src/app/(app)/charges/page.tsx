@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, ilike, lt } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, isNotNull, lt, or } from "drizzle-orm";
 import { ChevronLeft, ChevronRight, Repeat, Search } from "lucide-react";
 import Link from "next/link";
 import { Badge, Card, CardHeader, Empty, LinkButton, PageHeader, td, th } from "@/components/ui/primitives";
@@ -54,6 +54,21 @@ export default async function ChargesPage({ searchParams }: PageProps<"/charges"
     ));
   const keep = new Set(filtered.map((f) => f.id));
   const rows = all.filter((r) => keep.has(r.e.id));
+
+  // Maintenance history, all months: every charge with an equipment, plus the « Entretien & réparations » category.
+  const maint = await db
+    .select({ id: expenses.id, item: expenses.maintenanceItem, label: expenses.label, amount: expenses.amount, date: expenses.expenseDate })
+    .from(expenses)
+    .innerJoin(expenseCategories, eq(expenseCategories.id, expenses.categoryId))
+    .where(and(eq(expenses.organizationId, org.id), or(isNotNull(expenses.maintenanceItem), eq(expenseCategories.key, "MAINTENANCE"))))
+    .orderBy(desc(expenses.expenseDate));
+  const maintGroups = [...maint.reduce((m, x) => {
+    const k = x.item?.trim() || "Sans équipement précisé";
+    const g = m.get(k) ?? { name: k, total: 0, rows: [] as typeof maint };
+    g.total += Number(x.amount); g.rows.push(x); m.set(k, g);
+    return m;
+  }, new Map<string, { name: string; total: number; rows: typeof maint }>()).values()].sort((a, b) => b.total - a.total);
+  const maintItems = [...new Set(maint.map((x) => x.item?.trim()).filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b, "fr"));
 
   const total = all.reduce((a, r) => a + Number(r.e.amount), 0);
   const fixed = all.filter((r) => r.catKind === "FIXED").reduce((a, r) => a + Number(r.e.amount), 0);
@@ -147,7 +162,7 @@ export default async function ChargesPage({ searchParams }: PageProps<"/charges"
                       </td>
                       <td className={cn(td, "hidden whitespace-nowrap text-ink-2 xl:table-cell")}>{catName}</td>
                       <td className={cn(td, "num whitespace-nowrap text-right font-medium")}>{mad(Number(e.amount), { decimals: true })}</td>
-                      <td className={cn(td, "pr-3")}><span className="flex items-center justify-end"><EditExpense e={{ id: e.id, label: e.label, amount: String(Number(e.amount)), expenseDate: e.expenseDate, categoryId: e.categoryId, frequency: e.frequency, paymentMethod: e.paymentMethod }} categories={cats.map((c) => ({ id: c.id, name: c.name }))} /><DeleteExpense id={e.id} label={e.label} /></span></td>
+                      <td className={cn(td, "pr-3")}><span className="flex items-center justify-end"><EditExpense e={{ id: e.id, label: e.label, amount: String(Number(e.amount)), expenseDate: e.expenseDate, categoryId: e.categoryId, frequency: e.frequency, paymentMethod: e.paymentMethod, maintenanceItem: e.maintenanceItem }} categories={cats.map((c) => ({ id: c.id, name: c.name }))} /><DeleteExpense id={e.id} label={e.label} /></span></td>
                     </tr>
                   ))}
                 </tbody>
@@ -198,6 +213,39 @@ export default async function ChargesPage({ searchParams }: PageProps<"/charges"
           </Card>
         </div>
       </div>
+
+      <datalist id="maintenance-items">{maintItems.map((m) => <option key={m} value={m} />)}</datalist>
+      <Card className="mt-5">
+        <CardHeader title="Historique des maintenances" hint="Tous les mois · par équipement" />
+        {maintGroups.length === 0 ? (
+          <Empty title="Aucune maintenance enregistrée" text="Ajoutez une charge et remplissez « Équipement réparé ou entretenu »." />
+        ) : (
+          <ul className="border-t border-line">
+            {maintGroups.map((g) => (
+              <li key={g.name} className="border-b border-line/70 last:border-0">
+                <details className="group">
+                  <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-5 py-2 [&::-webkit-details-marker]:hidden">
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[15px] font-medium">{g.name}</div>
+                      <div className="text-[13px] text-muted">{g.rows.length} intervention{g.rows.length > 1 ? "s" : ""} · dernière le {dateShort(g.rows[0].date)}</div>
+                    </div>
+                    <span className="num text-[15px] font-semibold">{mad(g.total, { decimals: true })}</span>
+                    <ChevronRight className="size-4 shrink-0 text-muted transition-transform group-open:rotate-90" />
+                  </summary>
+                  <ul className="bg-subtle/50 px-5 py-2">
+                    {g.rows.map((r) => (
+                      <li key={r.id} className="flex justify-between gap-3 py-1.5 text-[14px]">
+                        <span className="min-w-0"><span className="num text-muted">{dateShort(r.date)}</span> · {r.label}</span>
+                        <span className="num shrink-0">{mad(Number(r.amount), { decimals: true })}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
     </div>
   );
 }

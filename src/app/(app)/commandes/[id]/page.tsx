@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { inputCls } from "@/components/ui/styles";
+import { cn } from "@/lib/cn";
 import { PageForm, PrintButton } from "@/components/ui/page-form";
 import { ActionButton } from "@/components/ui/panel-form";
 import { Badge, Card, PageHeader } from "@/components/ui/primitives";
@@ -42,7 +43,7 @@ export default async function OrderPage({ params }: PageProps<"/commandes/[id]">
       {o.notes && <p className="mb-4 text-[15px] text-ink-2">Remarque : {o.notes}</p>}
 
       <PageForm action={receiveOrder} submit="Valider la réception" hidden={{ orderId: id }} readOnly={!open}
-        secondary={open ? <label className="flex items-center gap-2 text-[14px] text-ink-2 print:hidden">N° du bon de livraison <input name="reference" className={`${inputCls} w-36`} /></label> : undefined}>
+        secondary={open ? <label className="flex items-center gap-2 text-[14px] text-ink-2 print:hidden">N° du bon de livraison <input name="reference" className={cn(inputCls, "w-36")} /></label> : undefined}>
         <Card className="overflow-hidden">
           <ul>
             {lines.rows.map((l) => {
@@ -56,10 +57,10 @@ export default async function OrderPage({ params }: PageProps<"/commandes/[id]">
                   {open ? (
                     <>
                       <label className="flex items-center gap-2 text-[13.5px] text-muted print:hidden">Reçu
-                        <input name={`r_${l.id}`} defaultValue={left ? String(left).replace(".", ",") : ""} placeholder="0" inputMode="decimal" aria-label={`Colis reçus de ${l.name}`} className={`${inputCls} num w-20 text-right`} />
+                        <input name={`r_${l.id}`} defaultValue={left ? String(left).replace(".", ",") : ""} placeholder="0" inputMode="decimal" aria-label={`Colis reçus de ${l.name}`} className={cn(inputCls, "num w-20 text-right")} />
                       </label>
                       <label className="flex items-center gap-2 text-[13.5px] text-muted print:hidden">Prix du colis
-                        <input name={`p_${l.id}`} defaultValue={price(l.unit_price)} inputMode="decimal" aria-label={`Prix du colis de ${l.name}`} className={`${inputCls} num w-28 text-right`} />
+                        <input name={`p_${l.id}`} defaultValue={price(l.unit_price)} inputMode="decimal" aria-label={`Prix du colis de ${l.name}`} className={cn(inputCls, "num w-28 text-right")} />
                       </label>
                     </>
                   ) : null}

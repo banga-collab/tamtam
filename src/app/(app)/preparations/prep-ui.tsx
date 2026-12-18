@@ -4,6 +4,7 @@ import { ChefHat, PackagePlus } from "lucide-react";
 import { useState } from "react";
 import { Field } from "@/components/ui/form";
 import { inputCls } from "@/components/ui/styles";
+import { cn } from "@/lib/cn";
 import { PanelForm } from "@/components/ui/panel-form";
 import { keepInStock, makePreparation } from "./actions";
 
@@ -29,7 +30,7 @@ function PrepFields({ unit, batch, needs, err, initial }: { unit: string; batch:
   return (
     <>
       <Field label={`Quantité préparée (${unit})`} error={err}>
-        <input name="quantity" defaultValue={initial} onInput={(e) => setTyped(e.currentTarget.value)} inputMode="decimal" className={`${inputCls} num h-14 text-center text-[22px]`} aria-invalid={!!err} />
+        <input name="quantity" defaultValue={initial} onInput={(e) => setTyped(e.currentTarget.value)} inputMode="decimal" className={cn(inputCls, "num h-14 text-center text-[22px]")} aria-invalid={!!err} />
       </Field>
       <div className="rounded-lg bg-subtle px-4 py-3 text-[14px] text-ink-2" aria-live="polite">
         <p className="mb-1 font-medium">{ok ? `Pour ${fmt(num(typed))} ${unit}, il sort du stock :` : "Tapez la quantité préparée pour voir les ingrédients."}</p>
@@ -56,10 +57,10 @@ export function KeepPrep({ recipeId, name, edit }: { recipeId: string; name: str
             </div>
           </Field>
           <Field label="Une recette donne combien ?" error={err.quantity} hint="Dans l'unité choisie. Exemple : 2,5 pour 2,5 kg de sauce.">
-            <input name="quantity" defaultValue={v.quantity} inputMode="decimal" className={`${inputCls} num h-12 text-[18px]`} aria-invalid={!!err.quantity} />
+            <input name="quantity" defaultValue={v.quantity} inputMode="decimal" className={cn(inputCls, "num h-12 text-[18px]")} aria-invalid={!!err.quantity} />
           </Field>
           <Field label="Se garde combien de jours ? (facultatif)" error={err.shelfLifeDays} hint="Sert à prévenir avant la date limite.">
-            <input name="shelfLifeDays" defaultValue={v.shelfLifeDays} inputMode="numeric" className={`${inputCls} num h-12 text-[18px]`} />
+            <input name="shelfLifeDays" defaultValue={v.shelfLifeDays} inputMode="numeric" className={cn(inputCls, "num h-12 text-[18px]")} />
           </Field>
         </>
       )}

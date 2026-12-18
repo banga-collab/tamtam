@@ -34,7 +34,7 @@ export async function savePurchase(_: FormState, form: FormData): Promise<FormSt
       lines: p.data.lines.map((l) => ({ productId: l.productId, quantity: l.quantity, total: l.total, expiryDate: l.expiryDate || undefined })),
     });
     await db.insert(auditLogs).values({ organizationId: org.id, userId: user.id, action: "purchase.direct", entityType: "goods_receipt", entityId: receipt.id, data: { total: receipt.paidAmount, lines: p.data.lines.length } });
-    for (const path of ["/achat-rapide", "/produits", "/mouvements", "/a-utiliser", "/prix", "/commandes", "/"]) revalidatePath(path);
+    for (const path of ["/achat-rapide", "/produits", "/mouvements", "/prix", "/commandes", "/"]) revalidatePath(path);
     return { ok: true, message: `Achat de ${Number(receipt.paidAmount).toFixed(2).replace(".", ",")} MAD enregistré. Le stock est à jour.` };
   } catch (e) {
     if (e instanceof StockError) return { ok: false, message: e.message };
