@@ -1,0 +1,113 @@
+"use server";
+
+import { and, eq, inArray } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { auditLogs, menuItems, saleItems, sales } from "@/db/schema";
+import { cancelSale, recordSale } from "@/domain/operations";
+import { StockError } from "@/domain/stock";
+import { getContext } from "@/server/context";
+import type { FormState } from "@/server/form";
+
+const refresh = () => { for (const p of ["/caisse/tickets", "/caisse/cloture", "/ventes", "/", "/produits", "/mouvements", "/rapports"]) revalidatePath(p); };
+
+const Schema = z.object({
+  /** Made by the screen for each ticket: a double tap cannot create two sales. */
+  clientId: z.string().uuid(),
+  lines: z.array(z.object({ menuItemId: z.string().uuid(), quantity: z.number().int().min(1).max(999) })).min(1).max(200),
+  paymentMethod: z.enum(["CASH", "CARD"]),
+  orderType: z.enum(["SUR_PLACE", "EMPORTER"]),
+  tableLabel: z.string().trim().max(20).optional(),
+  received: z.number().finite().min(0).max(1_000_000).optional(),
+  discount: z.object({ kind: z.enum(["PERCENT", "AMOUNT"]), value: z.number().finite().positive().max(1_000_000) }).optional(),
+});
+
+export interface Ticket {
+  id: string;
+  number: number | null;
+  at: string;
+  lines: { name: string; quantity: number; unitPrice: number }[];
+  total: number;
+  paymentMethod: string | null;
+  orderType: string | null;
+  tableLabel: string | null;
+  received: number | null;
+  change: number | null;
+  discount: number;
+  discountLabel: string | null;
+}
+
+async function loadTicket(db: Awaited<ReturnType<typeof getContext>>["db"], orgId: string, saleId: string): Promise<Ticket | null> {
+  const [s] = await db.select().from(sales).where(and(eq(sales.id, saleId), eq(sales.organizationId, orgId)));
+  if (!s) return null;
+  const items = await db.select({ q: saleItems.quantity, p: saleItems.unitPrice, lp: saleItems.listPrice, name: menuItems.name }).from(saleItems)
+    .leftJoin(menuItems, eq(menuItems.id, saleItems.menuItemId)).where(eq(saleItems.saleId, s.id));
+  const total = Number(s.total);
+  const received = s.cashReceived === null ? null : Number(s.cashReceived);
+  return {
+    id: s.id, number: s.ticketNumber, at: s.soldAt.toISOString(), total, paymentMethod: s.paymentMethod, orderType: s.orderType, tableLabel: s.tableLabel,
+    lines: items.map((i) => ({ name: i.name ?? "Article", quantity: Number(i.q), unitPrice: Number(i.lp ?? i.p) })),
+    discount: Number(s.discountAmount), discountLabel: s.discountLabel,
+    received, change: received === null ? null : Math.round((received - total) * 100) / 100,
+  };
+}
+
+/** Encaisser : enregistre la vente au prix de la carte et sort les ingrédients du stock. */
+export async function checkout(input: unknown): Promise<{ ok: true; ticket: Ticket } | { ok: false; message: string }> {
+  const { db, org, resto, user } = await getContext("sales");
+  const p = Schema.safeParse(input);
+  if (!p.success) return { ok: false, message: "Ticket invalide. Recommencez." };
+  const d = p.data;
+  // Prices always come from the menu, never from the screen.
+  const menu = await db.select().from(menuItems).where(and(eq(menuItems.organizationId, org.id), inArray(menuItems.id, d.lines.map((l) => l.menuItemId))));
+  let total = 0;
+  for (const l of d.lines) {
+    const m = menu.find((x) => x.id === l.menuItemId);
+    if (!m || !m.isActive) return { ok: false, message: "Un article n'est plus à la carte. Retirez-le du ticket." };
+    total += Number(m.sellingPrice) * l.quantity;
+  }
+  total = Math.round(total * 100) / 100;
+  let discount: { amount: number; label: string } | undefined;
+  if (d.discount) {
+    if (d.discount.kind === "PERCENT" && d.discount.value > 100) return { ok: false, message: "La remise ne peut pas dépasser 100 %." };
+    const amount = d.discount.kind === "PERCENT" ? Math.round(total * d.discount.value) / 100 : Math.round(d.discount.value * 100) / 100;
+    if (amount > total + 1e-9) return { ok: false, message: "La remise dépasse le total du ticket." };
+    discount = { amount, label: d.discount.kind === "PERCENT" ? (d.discount.value === 100 ? "Offert" : `${String(d.discount.value).replace(".", ",")} %`) : "Montant" };
+    total = Math.round((total - amount) * 100) / 100;
+  }
+  if (d.paymentMethod === "CASH" && d.received !== undefined && d.received + 1e-9 < total) return { ok: false, message: "Le montant reçu est inférieur au total." };
+  try {
+    const r = await recordSale(db, { organizationId: org.id, restaurantId: resto.id, userId: user.id }, {
+      lines: d.lines, discount, source: "POS", externalId: d.clientId, reference: "Caisse", numbered: true,
+      paymentMethod: d.paymentMethod, orderType: d.orderType, tableLabel: d.tableLabel, cashReceived: d.paymentMethod === "CASH" ? d.received ?? total : undefined,
+    });
+    let id = r.sale?.id;
+    if (r.duplicate) {
+      const [same] = await db.select({ id: sales.id }).from(sales).where(and(eq(sales.organizationId, org.id), eq(sales.source, "POS"), eq(sales.externalId, d.clientId)));
+      id = same?.id;
+    } else {
+      await db.insert(auditLogs).values({ organizationId: org.id, userId: user.id, action: "pos.checkout", entityType: "sale", entityId: id, data: { total, paymentMethod: d.paymentMethod, discount } });
+    }
+    const ticket = id ? await loadTicket(db, org.id, id) : null;
+    if (!ticket) return { ok: false, message: "Vente introuvable." };
+    refresh();
+    return { ok: true, ticket };
+  } catch (e) {
+    if (e instanceof StockError) return { ok: false, message: e.message };
+    throw e;
+  }
+}
+
+/** Annuler un ticket : il reste dans la liste, marqué annulé, et les ingrédients reviennent en stock. */
+export async function voidTicket(saleId: string): Promise<FormState> {
+  const { db, org, resto, user } = await getContext("sales");
+  try {
+    await cancelSale(db, { organizationId: org.id, restaurantId: resto.id, userId: user.id }, saleId);
+    await db.insert(auditLogs).values({ organizationId: org.id, userId: user.id, action: "pos.void", entityType: "sale", entityId: saleId });
+  } catch (e) {
+    if (e instanceof StockError) return { ok: false, message: e.message };
+    throw e;
+  }
+  refresh();
+  return { ok: true, message: "Ticket annulé." };
+}

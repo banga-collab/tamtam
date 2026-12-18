@@ -1,0 +1,62 @@
+/**
+ * npm run db:setup  → apply migrations, seed demo data if the DB is empty
+ * npm run db:reset  → delete the local database and start over
+ * Stop `npm run dev` first: PGlite allows one process per data directory.
+ *
+ * With DATABASE_URL set, the same setup runs on that PostgreSQL server
+ * (the online database). --reset is refused there: it never deletes an online database.
+ */
+import { PGlite } from "@electric-sql/pglite";
+import { drizzle as drizzlePg } from "drizzle-orm/node-postgres";
+import { migrate as migratePg } from "drizzle-orm/node-postgres/migrator";
+import { drizzle } from "drizzle-orm/pglite";
+import { migrate } from "drizzle-orm/pglite/migrator";
+import { mkdirSync, rmSync } from "node:fs";
+import path from "node:path";
+import { createPool, type Database } from "../src/db/client";
+import * as schema from "../src/db/schema";
+import { seedDemo } from "../src/db/demo-seed";
+
+const dir = process.env.PGLITE_DIR ?? path.join(process.cwd(), ".data", "pglite");
+const migrationsFolder = path.join(process.cwd(), "drizzle");
+
+async function seedIfEmpty(db: Database) {
+  const orgs = await db.select().from(schema.organizations);
+  if (orgs.length === 0) {
+    const t = Date.now();
+    await seedDemo(db);
+    console.log(`• Données de démonstration créées (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  } else {
+    console.log("• Base déjà initialisée — rien à faire");
+  }
+}
+
+async function main() {
+  const url = process.env.DATABASE_URL;
+  if (url) {
+    if (process.argv.includes("--reset")) throw new Error("--reset n'efface jamais la base en ligne. Retirez DATABASE_URL pour la base locale.");
+    const pool = createPool(url);
+    const db = drizzlePg(pool, { schema });
+    await migratePg(db, { migrationsFolder });
+    console.log("• Migrations appliquées (base en ligne)");
+    await seedIfEmpty(db as unknown as Database);
+    await pool.end();
+    return;
+  }
+  if (process.argv.includes("--reset")) {
+    rmSync(dir, { recursive: true, force: true });
+    console.log("• Base locale supprimée");
+  }
+  mkdirSync(path.dirname(dir), { recursive: true });
+  const client = new PGlite(dir);
+  const db = drizzle(client, { schema });
+  await migrate(db, { migrationsFolder });
+  console.log("• Migrations appliquées");
+  await seedIfEmpty(db);
+  await client.close();
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
