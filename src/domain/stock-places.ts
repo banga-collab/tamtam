@@ -55,7 +55,7 @@ export async function checkSplit(db: Database, organizationId: string, received:
   }
   if (direct < 0) throw new StockError("La consommation directe ne peut pas être négative");
   const total = round4(parts.reduce((a, p) => a + p.quantity, 0) + direct);
-  if (total > received + 1e-6) throw new StockError("La répartition dépasse la quantité achetée");
+  if (total > received + 1e-6) throw new StockError("Vous répartissez plus que la quantité reçue");
 }
 
 /**

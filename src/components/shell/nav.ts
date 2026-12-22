@@ -1,5 +1,5 @@
 import {
-  ArrowLeftRight, BarChart3, Calculator, ChefHat, ListChecks, Scale, ShoppingBasket, TrendingUp, BookOpen, Boxes, ClipboardCheck, Coffee, LayoutDashboard, ScanBarcode, TabletSmartphone, type LucideIcon,
+  ArrowLeftRight, BarChart3, Calculator, ChefHat, ListChecks, Scale, TrendingUp, BookOpen, Boxes, ClipboardCheck, Coffee, LayoutDashboard, TabletSmartphone, type LucideIcon,
   Receipt, Settings, ShoppingBag, ShoppingCart, Trash2, Truck, UserCog, Users,
 } from "lucide-react";
 import type { ModuleKey } from "@/domain/permissions";
@@ -9,6 +9,8 @@ export interface NavItem {
   href: string;
   icon: LucideIcon;
   module: ModuleKey;
+  /** Other pages that belong to this entry: it stays lit on them. */
+  also?: string[];
 }
 
 /**
@@ -22,9 +24,8 @@ export const NAV: { section: string; folded?: boolean; items: NavItem[] }[] = [
       { label: "Accueil", href: "/", icon: LayoutDashboard, module: "reports" },
       { label: "Caisse", href: "/caisse", icon: Calculator, module: "sales" },
       { label: "Menu client", href: "/commande", icon: TabletSmartphone, module: "sales" },
-      { label: "Scanner", href: "/scanner", icon: ScanBarcode, module: "stock" },
-      { label: "Stock", href: "/produits", icon: Boxes, module: "stock" },
-      { label: "Achat rapide", href: "/achat-rapide", icon: ShoppingBasket, module: "purchases" },
+      // Scanner and Achat rapide are opened from the Stock page.
+      { label: "Stock", href: "/produits", icon: Boxes, module: "stock", also: ["/scanner", "/achat-rapide"] },
       { label: "Comptage rapide", href: "/comptage", icon: ListChecks, module: "stock" },
     ],
   },

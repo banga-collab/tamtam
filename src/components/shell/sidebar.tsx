@@ -7,9 +7,12 @@ import { cn } from "@/lib/cn";
 import { NAV } from "./nav";
 
 /** `allowed` lists the modules the signed-in role may open; the rest is not shown. */
+const flatAll = NAV.flatMap((g) => g.items);
+
 export function Sidebar({ productName, restaurantName, allowed }: { productName: string; restaurantName: string; allowed: string[] }) {
   const pathname = usePathname();
-  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/"));
+  const on = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/"));
+  const isActive = (href: string) => on(href) || !!flatAll.find((i) => i.href === href)?.also?.some(on);
   const groups = NAV.map((g) => ({ ...g, items: g.items.filter((i) => allowed.includes(i.module)) })).filter((g) => g.items.length);
   const flat = groups.flatMap((g) => g.items);
 

@@ -47,7 +47,7 @@ const G: [RegExp, Guide][] = [
       "Cherchez un produit avec la barre de recherche.",
       "Filtrez par catégorie ou par état : rupture, bas, normal.",
       "Touchez un produit pour voir son détail.",
-      "Touchez « Ajouter un produit » pour en créer un nouveau.",
+      "Touchez « Scanner » ou « Achat rapide » pour faire entrer de la marchandise.",
     ],
     tip: "Le stock baisse tout seul à chaque vente, grâce aux recettes.",
   }],

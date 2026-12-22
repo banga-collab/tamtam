@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { ArrowLeft, MessageCircle } from "lucide-react";
+import { ArrowLeft, MessageCircle, Split } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { inputCls } from "@/components/ui/styles";
@@ -12,6 +12,8 @@ import { getContext } from "@/server/context";
 import { cancelOrder, receiveOrder } from "../actions";
 import { PO_STATUS } from "@/lib/labels";
 import { waLink } from "@/lib/whatsapp";
+import { displayUnit } from "@/domain/stock-ops";
+import { listPlaces } from "@/domain/stock-places";
 
 export const metadata = { title: "Commande" };
 
@@ -25,9 +27,10 @@ export default async function OrderPage({ params }: PageProps<"/commandes/[id]">
   const o = head.rows[0];
   if (!o) notFound();
   const lines = await db.execute<Record<string, string | null>>(sql`
-    SELECT i.id, i.quantity, i.unit_price, p.name, p.purchase_unit_label AS pack,
+    SELECT i.id, i.quantity, i.unit_price, p.name, p.purchase_unit_label AS pack, p.default_location_id AS main, u.code AS unit,
       COALESCE((SELECT SUM(g.received_quantity) FROM goods_receipt_items g WHERE g.purchase_order_item_id = i.id), 0) AS received
-    FROM purchase_order_items i JOIN products p ON p.id = i.product_id WHERE i.purchase_order_id = ${id} ORDER BY p.name`);
+    FROM purchase_order_items i JOIN products p ON p.id = i.product_id JOIN units u ON u.id = p.stock_unit_id WHERE i.purchase_order_id = ${id} ORDER BY p.name`);
+  const places = await listPlaces(db, org.id);
   const st = PO_STATUS[o.status!];
   const open = o.status === "SUBMITTED" || o.status === "PARTIALLY_RECEIVED" || o.status === "DRAFT";
   const total = lines.rows.reduce((a, l) => a + Number(l.quantity) * Number(l.unit_price), 0);
@@ -83,6 +86,30 @@ export default async function OrderPage({ params }: PageProps<"/commandes/[id]">
                     </>
                   ) : null}
                   <div className="num w-28 text-right text-[15px] font-semibold">{mad(Number(l.quantity) * Number(l.unit_price), { decimals: true })}</div>
+                  {open && places.length > 1 && (() => {
+                    const du = displayUnit(l.unit!);
+                    const box = "num h-11 w-24 text-right";
+                    return (
+                      <details className="group basis-full print:hidden">
+                        <summary className="inline-flex h-11 cursor-pointer list-none items-center gap-2 rounded-lg border border-line px-3.5 text-[14px] font-medium text-ink-2 group-open:border-accent group-open:bg-accent-soft group-open:text-accent-ink [&::-webkit-details-marker]:hidden"><Split className="size-4" /> Répartir entre les lieux</summary>
+                        <div className="mt-2 grid gap-x-6 gap-y-1.5 rounded-xl bg-subtle/70 p-3 sm:grid-cols-2">
+                          {places.filter((pl) => pl.id !== l.main).map((pl) => (
+                            <label key={pl.id} className="flex items-center gap-2 text-[14.5px]">
+                              <span className="min-w-0 flex-1">{pl.name}</span>
+                              <input name={`s_${l.id}_${pl.id}`} inputMode="decimal" placeholder="0" aria-label={`${l.name} pour ${pl.name} (${du.label})`} className={cn(inputCls, box)} />
+                              <span className="w-12 text-[14px] text-muted">{du.label}</span>
+                            </label>
+                          ))}
+                          <label className="flex items-center gap-2 text-[14.5px]">
+                            <span className="min-w-0 flex-1">Consommé tout de suite</span>
+                            <input name={`d_${l.id}`} inputMode="decimal" placeholder="0" aria-label={`${l.name} consommé tout de suite (${du.label})`} className={cn(inputCls, box)} />
+                            <span className="w-12 text-[14px] text-muted">{du.label}</span>
+                          </label>
+                          <p className="text-[13.5px] text-muted sm:col-span-2">Le reste va dans « {places.find((pl) => pl.id === l.main)?.name ?? "le lieu principal"} ».</p>
+                        </div>
+                      </details>
+                    );
+                  })()}
                 </li>
               );
             })}
