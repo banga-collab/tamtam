@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownToLine, ArrowUpFromLine, ClipboardCheck, Pencil, Plus } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, ClipboardCheck, Pencil, Plus, Split } from "lucide-react";
 import { useCallback, useState, type ReactNode } from "react";
 import { PanelBody } from "@/components/ui/panel-form";
 import { Button } from "@/components/ui/primitives";
@@ -50,6 +50,43 @@ export interface ProductLite {
   /** current stock, already in unitLabel */
   current: string;
   lastPackPrice: string;
+  /** Storage places, to split an entry. Empty or one place: no split offered. */
+  places?: { id: string; name: string }[];
+  mainId?: string | null;
+}
+
+/** Optional: say where the goods go. What is not given to a place stays in the main one. */
+function SplitFields({ p, v }: { p: ProductLite; v: Record<string, string> }) {
+  const others = (p.places ?? []).filter((x) => x.id !== p.mainId);
+  const [open, setOpen] = useState(() => others.some((x) => v[`s_${x.id}`]) || !!v.d);
+  if (others.length === 0) return null;
+  const main = p.places?.find((x) => x.id === p.mainId)?.name ?? "lieu principal";
+  const row = "flex items-center gap-2";
+  return (
+    <div>
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)}
+        className={`flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[16px] font-semibold ${open ? "bg-accent-soft text-accent-ink" : "bg-fill text-ink-2 active:bg-fill-strong"}`}>
+        <Split className="size-5" /> {open ? "Ne pas répartir" : "Répartir entre les lieux"}
+      </button>
+      {open && (
+        <div className="mt-2 space-y-2 rounded-xl bg-subtle p-3">
+          {others.map((x) => (
+            <label key={x.id} className={row}>
+              <span className="min-w-0 flex-1 truncate text-[16px]">{x.name}</span>
+              <input name={`s_${x.id}`} defaultValue={v[`s_${x.id}`]} inputMode="decimal" placeholder="0" aria-label={`Quantité pour ${x.name} (${p.unitLabel})`} className={`${inputCls} num !w-28 shrink-0 bg-surface text-right`} />
+              <span className="w-10 shrink-0 text-[15px] text-muted">{p.unitLabel}</span>
+            </label>
+          ))}
+          <label className={row}>
+            <span className="min-w-0 flex-1 text-[16px]">Consommé tout de suite</span>
+            <input name="d" defaultValue={v.d} inputMode="decimal" placeholder="0" aria-label={`Quantité consommée tout de suite (${p.unitLabel})`} className={`${inputCls} num !w-28 shrink-0 bg-surface text-right`} />
+            <span className="w-10 shrink-0 text-[15px] text-muted">{p.unitLabel}</span>
+          </label>
+          <p className="border-t border-line pt-2 text-[15px] text-ink-2">Le reste va dans « {main} ».</p>
+        </div>
+      )}
+    </div>
+  );
 }
 
 const REASONS: [string, string][] = [
@@ -78,6 +115,7 @@ export function StockActions({ p }: { p: ProductLite }) {
             <Field label={`Prix d'un « ${p.purchaseUnit} » (MAD)`} error={err.pricePerPack}>
               <input name="pricePerPack" defaultValue={v.pricePerPack ?? p.lastPackPrice} inputMode="decimal" className={num} aria-invalid={!!err.pricePerPack} />
             </Field>
+            <SplitFields p={p} v={v} />
             <Field label="Numéro du bon de livraison (facultatif)">
               <input name="reference" defaultValue={v.reference} className={inputCls} />
             </Field>

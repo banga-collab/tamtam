@@ -117,6 +117,10 @@ button, a, summary, select, [role="tab"] { touch-action: manipulation; }
 .overflow-x-auto { scrollbar-width: none; }
 .overflow-x-auto::-webkit-scrollbar { display: none; }
 
+/* Till papers: a 72 mm roll, no margin added by the browser. */
+@page ticket { size: 72mm auto; margin: 0; }
+.ticket { page: ticket; }
+
 /* Printing a page (order, report) keeps only its content. */
 @media print {
   aside, header, nav { display: none !important; }

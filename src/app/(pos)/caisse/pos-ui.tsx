@@ -1,47 +1,108 @@
 "use client";
 
-import { Delete, Minus, Percent, Plus, Printer, Trash2, X } from "lucide-react";
+import { Delete, Minus, Percent, Plus, Printer, Trash2, X, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { cn } from "@/lib/cn";
 import { playSound, unlockSound } from "@/lib/sound";
 import { checkout, pendingOrders, rejectOrder, type PendingOrder, type Ticket } from "./actions";
 
-export interface PosItem { id: string; name: string; category: string; price: number }
+export interface PosItem { id: string; name: string; category: string; price: number; photo: string | null }
 
 const money = (v: number) => v.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const chip = (on: boolean) => cn("h-14 shrink-0 rounded-xl border px-5 text-[16px] font-medium select-none", on ? "border-night bg-night text-white" : "border-line bg-surface text-ink-2 active:bg-subtle");
+const chip = (on: boolean) => cn("h-14 shrink-0 rounded-full px-6 text-[16px] font-semibold select-none", on ? "bg-night text-white" : "bg-surface text-ink-2 shadow-card active:bg-subtle");
+const plain = (v: string) => v.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const newId = () => crypto.randomUUID();
 
-/** The printed ticket. Hidden on screen, alone on paper. */
-function Receipt({ t, restaurant }: { t: Ticket; restaurant: string }) {
-  const at = new Date(t.at);
+const hhmm = (d: Date) => d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+const where = (type: string | null, table: string | null) => (type === "EMPORTER" ? "À EMPORTER" : table ? `TABLE ${table}` : "SUR PLACE");
+const paper = "ticket hidden print:block print:px-[3mm] print:py-[4mm] print:font-sans print:text-[12px] print:leading-[1.45] print:text-black";
+const rule = "my-[2.5mm] border-t border-dashed border-black";
+
+/** Top of every paper: logo, name, then the number and the table in a black band. */
+function PaperHead({ restaurant, kind, number, at, type, table }: { restaurant: string; kind: string; number: number | null; at: Date; type: string | null; table: string | null }) {
   return (
-    <div className="hidden print:block print:p-2 print:text-[12px] print:leading-5 print:text-black" style={{ width: "72mm" }}>
-      <p className="text-center text-[15px] font-semibold">{restaurant}</p>
-      <p className="text-center">Ticket n° {t.number ?? "—"} · {at.toLocaleDateString("fr-FR")} {at.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</p>
-      <p className="text-center">{t.orderType === "EMPORTER" ? "À emporter" : "Sur place"}{t.tableLabel ? ` · Table ${t.tableLabel}` : ""}</p>
-      <hr className="my-1 border-dashed border-black" />
-      {t.lines.map((l, i) => (
-        <p key={i} className="flex justify-between gap-2"><span>{l.quantity} × {l.name}</span><span>{money(l.quantity * l.unitPrice)}</span></p>
-      ))}
-      <hr className="my-1 border-dashed border-black" />
+    <>
+      <img src="/logo-tamtam.png" alt="" className="mx-auto size-[22mm] rounded-full" style={{ filter: "grayscale(1) contrast(1.2)" }} />
+      <p className="mt-[2mm] text-center text-[15px] font-bold uppercase tracking-[0.14em]">{restaurant}</p>
+      <div className="mt-[3mm] flex items-stretch border-2 border-black">
+        <div className="flex-1 px-[2mm] py-[1.5mm]">
+          <p className="text-[9px] font-semibold uppercase tracking-[0.16em]">{kind}</p>
+          <p className="text-[24px] font-bold leading-none">N° {number ?? "—"}</p>
+        </div>
+        <div className="grid place-items-center bg-black px-[3mm] text-center text-[14px] font-bold leading-tight text-white" style={{ WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}>{where(type, table)}</div>
+      </div>
+      <p className="mt-[1.5mm] flex justify-between text-[11px]"><span>{at.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "long", year: "numeric" })}</span><span className="font-semibold">{hhmm(at)}</span></p>
+    </>
+  );
+}
+
+/** The ticket given to the customer after payment. Hidden on screen, alone on paper. */
+function Receipt({ t, restaurant }: { t: Ticket; restaurant: string }) {
+  const count = t.lines.reduce((n, l) => n + l.quantity, 0);
+  return (
+    <div className={paper} style={{ width: "72mm" }}>
+      <PaperHead restaurant={restaurant} kind="Ticket" number={t.number} at={new Date(t.at)} type={t.orderType} table={t.tableLabel} />
+      <div className={rule} />
+      <table className="w-full border-collapse">
+        <thead><tr className="text-left text-[9px] uppercase tracking-[0.12em]"><th className="w-[8mm] pb-[1mm] font-semibold">Qté</th><th className="pb-[1mm] font-semibold">Article</th><th className="pb-[1mm] text-right font-semibold">MAD</th></tr></thead>
+        <tbody>{t.lines.map((l, i) => (
+          <tr key={i} className="align-top">
+            <td className="py-[0.6mm] font-bold">{l.quantity}</td>
+            <td className="py-[0.6mm] pr-[1mm]">{l.name}{l.quantity > 1 && <span className="block text-[10px]">{money(l.unitPrice)} l'unité</span>}</td>
+            <td className="py-[0.6mm] text-right tabular-nums">{money(l.quantity * l.unitPrice)}</td>
+          </tr>))}</tbody>
+      </table>
+      <div className={rule} />
       {t.discount > 0 && (
         <>
-          <p className="flex justify-between"><span>Sous-total</span><span>{money(t.total + t.discount)}</span></p>
-          <p className="flex justify-between"><span>Remise{t.discountLabel && t.discountLabel !== "Montant" ? ` ${t.discountLabel}` : ""}</span><span>−{money(t.discount)}</span></p>
+          <p className="flex justify-between"><span>Sous-total</span><span className="tabular-nums">{money(t.total + t.discount)}</span></p>
+          <p className="flex justify-between"><span>Remise{t.discountLabel && t.discountLabel !== "Montant" ? ` ${t.discountLabel}` : ""}</span><span className="tabular-nums">−{money(t.discount)}</span></p>
         </>
       )}
-      <p className="flex justify-between text-[15px] font-semibold"><span>TOTAL</span><span>{money(t.total)} MAD</span></p>
-      <p className="flex justify-between"><span>{t.paymentMethod === "CARD" ? "Carte" : "Espèces"}</span><span>{money(t.received ?? t.total)}</span></p>
-      {t.change !== null && t.change > 0 && <p className="flex justify-between"><span>Rendu</span><span>{money(t.change)}</span></p>}
-      <p className="mt-2 text-center">Merci de votre visite</p>
+      <p className="mt-[1mm] flex items-baseline justify-between border-y-2 border-black py-[1.5mm]"><span className="text-[13px] font-bold uppercase tracking-[0.1em]">Total</span><span className="text-[22px] font-bold leading-none tabular-nums">{money(t.total)} <span className="text-[11px]">MAD</span></span></p>
+      <p className="mt-[1.5mm] flex justify-between"><span>{t.paymentMethod === "CARD" ? "Payé par carte" : "Payé en espèces"}</span><span className="tabular-nums">{money(t.received ?? t.total)}</span></p>
+      {t.change !== null && t.change > 0 && <p className="flex justify-between font-bold"><span>Rendu</span><span className="tabular-nums">{money(t.change)}</span></p>}
+      <p className="text-[11px]">{count} article{count > 1 ? "s" : ""}</p>
+      <div className={rule} />
+      <p className="text-center text-[13px] font-bold">Merci de votre visite</p>
+      <p className="text-center text-[11px]">À très bientôt</p>
     </div>
+  );
+}
+
+/** The slip printed when a tablet order arrives: what to prepare, for which table. Not a proof of payment. */
+function OrderSlips({ orders, restaurant }: { orders: PendingOrder[]; restaurant: string }) {
+  return (
+    <>
+      {orders.map((o) => (
+        <div key={o.id} className={cn(paper, "break-after-page")} style={{ width: "72mm" }}>
+          <PaperHead restaurant={restaurant} kind="Commande tablette" number={o.number} at={new Date(o.at)} type={o.orderType} table={o.tableLabel} />
+          <div className={rule} />
+          <ul>{o.lines.map((l, i) => (
+            <li key={i} className="flex items-baseline gap-[2mm] border-b border-dotted border-black py-[1.2mm] last:border-0">
+              <span className="w-[9mm] shrink-0 text-[18px] font-bold leading-none">{l.quantity}×</span>
+              <span className="text-[14px] font-semibold leading-tight">{l.name}</span>
+            </li>))}</ul>
+          <div className={rule} />
+          <p className="flex items-baseline justify-between"><span className="text-[12px] font-bold uppercase tracking-[0.1em]">À payer au comptoir</span><span className="text-[16px] font-bold tabular-nums">{money(o.total)} MAD</span></p>
+          <p className="mt-[2mm] text-center text-[10px]">Bon de préparation · ce n'est pas un ticket de caisse</p>
+        </div>
+      ))}
+    </>
   );
 }
 
 export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant: string }) {
   const cats = useMemo(() => [...new Set(items.map((i) => i.category))], [items]);
   const [cat, setCat] = useState(cats[0] ?? "");
+  const [find, setFind] = useState("");
+  // "Print every ticket": kept on this device. The ticket goes to the printer as soon as the sale is saved.
+  const [autoPrint, setAutoPrint] = useState(false);
+  useEffect(() => { setAutoPrint(localStorage.getItem("pos.autoPrint") === "1"); }, []);
+  useEffect(() => { autoRef.current = autoPrint; }, [autoPrint]);
+  const toggleAutoPrint = () => setAutoPrint((v) => { localStorage.setItem("pos.autoPrint", v ? "0" : "1"); return !v; });
+  // Typing a name looks in every family at once.
+  const shown = find.trim() ? items.filter((i) => plain(i.name).includes(plain(find.trim()))) : items.filter((i) => i.category === cat);
   const [cart, setCart] = useState<Map<string, number>>(new Map());
   const [orderType, setOrderType] = useState<"SUR_PLACE" | "EMPORTER">("SUR_PLACE");
   const [table, setTable] = useState("");
@@ -57,6 +118,10 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
   const [orderId, setOrderId] = useState<string | null>(null);
   const [openOrder, setOpenOrder] = useState<PendingOrder | null>(null);
   const seen = useRef<Set<string> | null>(null);
+  // Slips waiting for the printer. Filled when an order arrives (if printing alone is on) or from the order window.
+  const [slips, setSlips] = useState<PendingOrder[]>([]);
+  const autoRef = useRef(false);
+  const printSlips = (list: PendingOrder[]) => { setSlips(list); setTimeout(() => window.print(), 350); };
   useEffect(() => {
     let alive = true;
     const tick = async () => {
@@ -66,7 +131,7 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
         const fresh = seen.current ? list.filter((o) => !seen.current!.has(o.id)) : [];
         seen.current = new Set(list.map((o) => o.id));
         setOrders(list);
-        if (fresh.length) playSound("order");
+        if (fresh.length) { playSound("order"); if (autoRef.current) printSlips(fresh); }
       } catch { /* offline for a moment: try again next tick */ }
     };
     tick();
@@ -114,7 +179,7 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
       clientId, orderId: orderId ?? undefined, discount: disc && discount > 0 ? disc : undefined, paymentMethod: method, orderType, tableLabel: table || undefined, received: method === "CASH" && got !== null ? got : undefined,
       lines: lines.map((l) => ({ menuItemId: l.item.id, quantity: l.q })),
     });
-    if (r.ok) { setDone(r.ticket); if (orderId) setOrders((os) => os.filter((o) => o.id !== orderId)); } else setError(r.message);
+    if (r.ok) { setDone(r.ticket); if (autoPrint) setTimeout(() => window.print(), 300); if (orderId) setOrders((os) => os.filter((o) => o.id !== orderId)); } else setError(r.message);
   });
   const key = (k: string) => setReceived((v) => typeKey(v, k));
   // Banknotes that cover the total, to tap instead of typing.
@@ -133,6 +198,10 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
             <div className="mt-6 grid gap-3">
               <button type="button" onClick={reset} className="h-16 brand rounded-2xl text-[19px] font-bold shadow-[0_12px_24px_-12px_rgb(240_53_106/0.8)] active:opacity-90">Nouvelle vente</button>
               <button type="button" onClick={() => window.print()} className="flex h-14 items-center justify-center gap-2 rounded-xl border border-line text-[16px] font-medium active:bg-subtle"><Printer className="size-5" /> Imprimer le ticket</button>
+              <label className="flex h-12 cursor-pointer items-center justify-center gap-3 text-[15px] text-ink-2">
+                <input type="checkbox" checked={autoPrint} onChange={toggleAutoPrint} className="size-5 accent-[#e8590c]" />
+                Imprimer tout seul les tickets et les commandes de la tablette
+              </label>
             </div>
           </div>
         </div>
@@ -142,7 +211,9 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
   }
 
   return (
-    <div onPointerDown={unlockSound} className="grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_400px] lg:grid-rows-1">
+    <>
+    <OrderSlips orders={slips} restaurant={restaurant} />
+    <div onPointerDown={unlockSound} className="grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_400px] lg:grid-rows-1 print:hidden">
       {/* Menu */}
       <section className="flex min-h-0 min-w-0 flex-col p-3">
         {orders.length > 0 && (
@@ -158,21 +229,33 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
             </div>
           </div>
         )}
-        <div className="flex shrink-0 gap-2 overflow-x-auto pb-3" role="tablist" aria-label="Familles">
-          {cats.map((c) => <button type="button" role="tab" aria-selected={cat === c} key={c} className={chip(cat === c)} onClick={() => setCat(c)}>{c}</button>)}
+        <div className="mb-3 flex shrink-0 items-center gap-2">
+          <label className="relative block w-[230px] shrink-0">
+            <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-faint" />
+            <input value={find} onChange={(e) => setFind(e.target.value)} type="search" placeholder="Chercher un article" aria-label="Chercher un article" className="h-14 w-full rounded-full bg-surface pl-12 pr-4 text-[16px] shadow-card outline-none placeholder:text-faint focus:ring-2 focus:ring-accent" />
+          </label>
+          <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto py-1" role="tablist" aria-label="Familles">
+            {cats.map((c) => <button type="button" role="tab" aria-selected={!find.trim() && cat === c} key={c} className={chip(!find.trim() && cat === c)} onClick={() => { setCat(c); setFind(""); }}>{c}</button>)}
+          </div>
         </div>
-        <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-2 gap-2.5 overflow-y-auto pb-2 sm:grid-cols-3 xl:grid-cols-4">
-          {items.filter((i) => i.category === cat).map((i) => {
+        <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-2 gap-3 overflow-y-auto p-0.5 pb-2 sm:grid-cols-3 xl:grid-cols-4">
+          {shown.map((i) => {
             const q = cart.get(i.id) ?? 0;
             return (
               <button type="button" key={i.id} onClick={() => add(i.id, 1)}
-                className={cn("relative flex min-h-[104px] flex-col justify-between rounded-2xl border p-3.5 text-left select-none active:scale-[0.98]", q ? "border-accent bg-accent-soft" : "border-line bg-surface active:bg-subtle")}>
-                <span className="pr-8 text-[17px] font-medium leading-5">{i.name}</span>
-                <span className="num text-[16px] font-semibold text-ink-2">{money(i.price)}</span>
-                {q > 0 && <span className="num absolute right-2.5 top-2.5 grid size-8 place-items-center rounded-full bg-accent text-[15px] font-semibold text-white">{q}</span>}
+                className={cn("relative flex flex-col overflow-hidden rounded-[18px] bg-surface text-left shadow-card select-none transition-transform active:scale-[0.97]", q && "ring-[3px] ring-accent")}>
+                {i.photo
+                  ? <img src={i.photo} alt="" loading="lazy" className="h-[104px] w-full object-cover" />
+                  : <span aria-hidden className="grid h-[104px] w-full place-items-center bg-fill text-[40px] font-bold text-faint">{i.name.slice(0, 1)}</span>}
+                <span className="flex flex-1 flex-col justify-between gap-1 px-3.5 py-3">
+                  <span className="text-[16px] font-semibold leading-5">{i.name}</span>
+                  <span className="num text-[17px] font-bold text-accent-ink">{money(i.price)} <span className="text-[12px] font-semibold text-muted">MAD</span></span>
+                </span>
+                {q > 0 && <span className="num absolute right-2.5 top-2.5 grid size-10 place-items-center rounded-full bg-accent text-[17px] font-bold text-white shadow-[0_2px_8px_rgb(0_0_0/0.3)]">{q}</span>}
               </button>
             );
           })}
+          {items.length > 0 && shown.length === 0 && <p className="col-span-full py-10 text-center text-[16px] text-muted">Aucun article ne correspond à « {find.trim()} ».</p>}
           {items.length === 0 && <p className="col-span-full py-10 text-center text-[16px] text-muted">Aucun article à la carte. Ajoutez vos plats dans « Recettes et menu ».</p>}
         </div>
       </section>
@@ -192,13 +275,14 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
           {lines.length === 0 && <li className="px-5 py-10 text-center text-[16px] text-muted">Touchez un article pour commencer.</li>}
           {lines.map(({ item, q }) => (
             <li key={item.id} className="flex items-center gap-2 border-b border-line/70 px-3 py-2">
+              {item.photo ? <img src={item.photo} alt="" className="size-12 shrink-0 rounded-xl object-cover" /> : <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-xl bg-fill text-[18px] font-bold text-faint">{item.name.slice(0, 1)}</span>}
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[16px] font-medium">{item.name}</div>
                 <div className="num text-[13.5px] text-muted">{money(item.price)} × {q}</div>
               </div>
-              <button type="button" aria-label={`Un ${item.name} de moins`} onClick={() => add(item.id, -1)} className="grid size-12 place-items-center rounded-xl border border-line active:bg-subtle">{q === 1 ? <X className="size-5" /> : <Minus className="size-5" />}</button>
+              <button type="button" aria-label={`Un ${item.name} de moins`} onClick={() => add(item.id, -1)} className="grid size-12 place-items-center rounded-full bg-fill active:bg-fill-strong">{q === 1 ? <X className="size-5" /> : <Minus className="size-5" />}</button>
               <span className="num w-8 text-center text-[18px] font-semibold">{q}</span>
-              <button type="button" aria-label={`Un ${item.name} de plus`} onClick={() => add(item.id, 1)} className="grid size-12 place-items-center rounded-xl border border-line active:bg-subtle"><Plus className="size-5" /></button>
+              <button type="button" aria-label={`Un ${item.name} de plus`} onClick={() => add(item.id, 1)} className="grid size-12 place-items-center rounded-full bg-fill active:bg-fill-strong"><Plus className="size-5" /></button>
               <span className="num w-20 text-right text-[16px] font-semibold">{money(item.price * q)}</span>
             </li>
           ))}
@@ -241,6 +325,7 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
               <button type="button" onClick={() => { const o = openOrder; if (!confirm("Refuser cette commande ?")) return; start(async () => { const r = await rejectOrder(o.id); if (r?.ok) { setOrders((os) => os.filter((x) => x.id !== o.id)); setOpenOrder(null); } }); }} className="h-16 rounded-xl border border-line bg-surface text-[17px] font-medium text-bad active:bg-subtle">Refuser</button>
               <button type="button" onClick={() => takeOrder(openOrder)} className="h-16 brand rounded-2xl text-[19px] font-bold shadow-[0_12px_24px_-12px_rgb(240_53_106/0.8)] active:opacity-90">Encaisser</button>
             </div>
+            <button type="button" onClick={() => printSlips([openOrder])} className="mt-3 flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-fill text-[16px] font-semibold active:bg-fill-strong"><Printer className="size-5" /> Imprimer le bon de commande</button>
           </div>
         </div>
       )}
@@ -315,5 +400,6 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
         </div>
       )}
     </div>
+    </>
   );
 }

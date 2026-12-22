@@ -6,8 +6,8 @@ import { z } from "zod";
 import { auditLogs, categories, locations, products, suppliers, units } from "@/db/schema";
 import { postMovements, StockError } from "@/domain/stock";
 import { adjustToCount, cancelMovement, displayUnit, loadProduct, receiveStock, removeStock } from "@/domain/stock-ops";
-import { setMainPlace, transferStock } from "@/domain/stock-places";
-import { purchasePriceToStockCost } from "@/domain/units";
+import { checkSplit, setMainPlace, splitReceived, transferStock, type SplitPart } from "@/domain/stock-places";
+import { purchasePriceToStockCost, purchaseToStock } from "@/domain/units";
 import { formObject } from "@/lib/forms";
 import { getContext } from "@/server/context";
 
@@ -51,11 +51,27 @@ export async function stockIn(_: FormState, form: FormData): Promise<FormState> 
   const { db, org, resto, user } = await getContext("stock");
   const p = InSchema.safeParse(formObject(form, NUMERIC));
   if (!p.success) return fail(form, p.error.issues);
+  // Optional split between places: fields s_<place id> and d, in kg / L / pieces.
+  const typed = (v: FormDataEntryValue | null) => { const t = String(v ?? "").replace(/[\s\u202f\u00a0]/g, "").replace(",", "."); return t === "" ? 0 : Number(t); };
+  const raw = [...form.entries()].filter(([k]) => k.startsWith("s_")).map(([k, v]) => ({ locationId: k.slice(2), quantity: typed(v) }));
+  const directRaw = typed(form.get("d"));
+  if (raw.some((x) => !Number.isFinite(x.quantity) || x.quantity < 0) || !Number.isFinite(directRaw) || directRaw < 0) {
+    return { ok: false, message: "Vérifiez les quantités de la répartition.", values: Object.fromEntries([...form.entries()].map(([k, v]) => [k, String(v)])) };
+  }
   return run(form, async () => {
-    const m = await receiveStock(db, { organizationId: org.id, restaurantId: resto.id, userId: user.id }, p.data);
+    const actor = { organizationId: org.id, restaurantId: resto.id, userId: user.id };
+    const prod = await loadProduct(db, org.id, p.data.productId);
+    const unit = displayUnit(prod.unit).factor;
+    const parts: SplitPart[] = raw.filter((x) => x.quantity > 0).map((x) => ({ locationId: x.locationId, quantity: x.quantity * unit }));
+    const direct = directRaw * unit;
+    const split = parts.length > 0 || direct > 0;
+    // Checked before saving: a refused split must not leave the entry saved alone.
+    if (split) await checkSplit(db, org.id, purchaseToStock(p.data.packs, Number(prod.conversionFactor)), parts, direct, prod.id);
+    const m = await receiveStock(db, actor, p.data);
+    if (split) await splitReceived(db, actor, { productId: prod.id, parts, direct });
     await db.insert(auditLogs).values({ organizationId: org.id, userId: user.id, action: "stock.in", entityType: "stock_movement", entityId: m.id, data: p.data });
     refresh(p.data.productId);
-    return "Entrée enregistrée. Le stock est à jour.";
+    return split ? "Entrée enregistrée et répartie entre les lieux." : "Entrée enregistrée. Le stock est à jour.";
   });
 }
 

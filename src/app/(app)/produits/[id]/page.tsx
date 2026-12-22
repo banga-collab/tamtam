@@ -67,7 +67,7 @@ export default async function ProductPage({ params }: PageProps<"/produits/[id]"
               </p>
             )}
           </div>
-          <StockActions p={{ id: p.id, name: p.name, purchaseUnit: p.purchaseUnit, unitLabel: du.label, current, lastPackPrice: packPrice ? String(Math.round(packPrice * 100) / 100).replace(".", ",") : "" }} />
+          <StockActions p={{ id: p.id, name: p.name, purchaseUnit: p.purchaseUnit, unitLabel: du.label, current, lastPackPrice: packPrice ? String(Math.round(packPrice * 100) / 100).replace(".", ",") : "", places: places.map((x) => ({ id: x.locationId, name: x.name })), mainId }} />
         </div>
         <dl className="grid grid-cols-2 border-t border-line bg-subtle/50 sm:grid-cols-3">
           {facts.map((f) => (
