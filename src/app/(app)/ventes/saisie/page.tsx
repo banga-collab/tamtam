@@ -21,22 +21,22 @@ export default async function EnterSalesPage({ searchParams }: PageProps<"/vente
   const cats = [...new Set(menu.map((m) => m.menuCategory))];
   return (
     <div className="animate-rise">
-      <Link href={`/ventes?d=${day}`} className="mb-4 inline-flex h-11 items-center gap-1.5 text-[14px] text-muted hover:text-ink"><ArrowLeft className="size-4" /> Retour aux ventes</Link>
+      <Link href={`/ventes?d=${day}`} className="mb-4 inline-flex h-11 items-center gap-1.5 text-[15px] text-muted hover:text-ink"><ArrowLeft className="size-4" /> Retour aux ventes</Link>
       <PageHeader title="Saisir des ventes" description="Indiquez combien de chaque article a été vendu. Les ingrédients sortent du stock tout seuls." />
       {menu.length === 0 ? (
         <Card><Empty title="La carte est vide" text="Ajoutez d'abord vos plats." action={<LinkButton href="/recettes" variant="primary">Aller aux recettes</LinkButton>} /></Card>
       ) : (
         <PageForm action={enterSales} submit="Enregistrer les ventes"
-          secondary={<label className="flex items-center gap-2 text-[14px] text-ink-2">Date <input type="date" name="date" defaultValue={day} max={today} className={cn(inputCls, "w-44")} /></label>}>
+          secondary={<label className="flex items-center gap-2 text-[15px] text-ink-2">Date <input type="date" name="date" defaultValue={day} max={today} className={cn(inputCls, "w-44")} /></label>}>
           <div className="space-y-5">
             {cats.map((c) => (
               <Card key={c} className="overflow-hidden">
-                <h2 className="border-b border-line bg-subtle/60 px-5 py-2.5 text-[14px] font-medium">{c}</h2>
+                <h2 className="border-b border-line bg-subtle/60 px-5 py-2.5 text-[15px] font-medium">{c}</h2>
                 <ul className="grid sm:grid-cols-2">
                   {menu.filter((m) => m.menuCategory === c).map((m) => (
                     <li key={m.id} className="flex items-center gap-3 border-b border-line/70 px-5 py-2.5 sm:odd:border-r">
                       <label htmlFor={`q_${m.id}`} className="min-w-0 flex-1">
-                        <span className="block truncate text-[15px]">{m.name}</span>
+                        <span className="block truncate text-[16px]">{m.name}</span>
                         <span className="num text-[13px] text-muted">{mad(Number(m.sellingPrice), { decimals: true })}</span>
                       </label>
                       <input id={`q_${m.id}`} name={`q_${m.id}`} inputMode="numeric" placeholder="0" className={cn(inputCls, "num w-20 text-right")} />

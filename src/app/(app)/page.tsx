@@ -1,9 +1,10 @@
+import { Banknote, Boxes, ReceiptText, ShoppingCart, TrendingDown, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { NAV } from "@/components/shell/nav";
 import { generateRecurringExpenses } from "@/server/recurring";
 import { FinanceChart } from "@/components/charts/finance-chart";
-import { Card, CardHeader, Empty, PageHeader, Segmented } from "@/components/ui/primitives";
+import { Card, CardHeader, Empty, Segmented } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
 import { dateLong, mad, n, qty } from "@/lib/format";
 import { getContext } from "@/server/context";
@@ -11,6 +12,8 @@ import { chartWindow, dailyFinance, salesStats, stockOverview, sumFinance, topSe
 import { RANGES, resolveRange } from "@/server/ranges";
 
 export const metadata = { title: "Tableau de bord" };
+
+const BAR = ["bg-accent", "bg-ok", "bg-violet", "bg-sky", "bg-rose"];
 
 /**
  * One question per block:
@@ -49,27 +52,69 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
     { label: "Salaires", value: t.salaries },
   ];
 
+  const spark = series.slice(-10);
+  const sparkMax = Math.max(1, ...spark.map((d) => d.sales));
+  const tiles = [
+    { label: "Ventes", value: mad(t.sales), sub: range.label, icon: Banknote, tone: "bg-accent-soft text-accent" },
+    { label: "Tickets", value: n(stats.tickets), sub: `${mad(stats.avgTicket)} en moyenne`, icon: ReceiptText, tone: "bg-sky-soft text-sky" },
+    { label: "Stock", value: mad(stock.value), sub: `${stock.productCount} produits`, icon: Boxes, tone: "bg-violet-soft text-violet" },
+    { label: "À commander", value: n(stock.alerts.length), sub: stock.alerts.length ? "bientôt épuisés" : "rien à racheter", icon: ShoppingCart, tone: "bg-rose-soft text-rose" },
+  ];
+
   return (
     <div className="animate-rise">
-      <PageHeader
-        title={`Bonjour ${user.name.split(" ")[0]}`}
-        description={<span className="inline-block first-letter:uppercase">{dateLong(new Date())}</span>}
-        actions={<Segmented active={range.key} items={RANGES.map((r) => ({ key: r.key, label: r.label, href: `/?range=${r.key}` }))} />}
-      />
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+        <div>
+          <h1 className="font-[family-name:var(--font-display)] text-[30px] font-bold leading-[1.1] tracking-[-0.022em] md:text-[34px]">Bonjour, <span className="brand-text">{user.name.split(" ")[0]}</span></h1>
+          <p className="mt-1.5 text-[16px] text-muted"><span className="inline-block first-letter:uppercase">{dateLong(new Date())}</span></p>
+        </div>
+        <Segmented active={range.key} items={RANGES.map((r) => ({ key: r.key, label: r.label, href: `/?range=${r.key}` }))} />
+      </div>
 
-      <div className="mb-6 grid gap-6 lg:grid-cols-[1fr_1fr]">
-        {/* 1 — Le résultat, présenté comme un ticket */}
-        <Card className="overflow-hidden">
-          <div className={cn("px-7 py-7", gain ? "bg-ok-soft" : "bg-bad-soft")}>
-            <div className="text-[15px] text-ink-2">{gain ? "Vous avez gagné" : "Vous avez perdu"} · {range.label.toLowerCase()}</div>
-            <div className={cn("num mt-1 text-[44px] font-semibold leading-none tracking-[-0.03em]", gain ? "text-ok" : "text-bad")}>
-              {mad(Math.abs(t.result))}
+      {/* 1 — Le résultat : la grande carte */}
+      <section className={cn("relative mb-5 overflow-hidden rounded-[26px] px-7 py-7 text-white shadow-[0_20px_40px_-20px_rgb(240_53_106/0.55)]", gain ? "brand" : "bg-night shadow-[0_20px_40px_-20px_rgb(20_26_43/0.6)]")}>
+        <div className="relative flex flex-wrap items-end justify-between gap-6">
+          <div>
+            <div className="flex items-center gap-2.5 text-[16px] font-semibold">
+              <span className="grid size-9 place-items-center rounded-full bg-white/20">{gain ? <TrendingUp className="size-5" /> : <TrendingDown className="size-5" />}</span>
+              {gain ? "Vous avez gagné" : "Vous avez perdu"} · {range.label.toLowerCase()}
             </div>
-            {range.key === "today" && <div className="mt-2 text-[14px] text-muted">Journée en cours : le chiffre évolue avec les ventes.</div>}
+            <div className="num mt-3 font-[family-name:var(--font-display)] text-[52px] font-bold leading-none tracking-[-0.03em]">{mad(Math.abs(t.result))}</div>
+            <p className="mt-4 inline-flex min-h-8 items-center gap-2 rounded-full bg-white px-3.5 text-[14px] font-semibold text-ink">
+              <span className={cn("size-2 rounded-full", gain ? "bg-ok" : "bg-bad")} />
+              {range.key === "today" ? "Journée en cours : le chiffre évolue avec les ventes" : `${mad(t.sales)} de ventes · ${stats.tickets} tickets`}
+            </p>
           </div>
-          <dl className="px-7 py-5 text-[16px]">
+          {/* Real sales of the last days, as small bars */}
+          <div className="flex h-24 items-end gap-1.5" role="img" aria-label="Ventes des derniers jours">
+            {spark.map((d, i) => (
+              <span key={i} className="w-3.5 rounded-[5px] bg-white/85" style={{ height: `${Math.max(8, (d.sales / sparkMax) * 100)}%`, opacity: 0.45 + 0.55 * ((i + 1) / spark.length) }} />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Les chiffres clés */}
+      <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {tiles.map((x) => (
+          <Card key={x.label} className="px-5 py-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="truncate text-[15px] font-medium text-muted">{x.label}</span>
+              <span className={cn("grid size-10 shrink-0 place-items-center rounded-full", x.tone)}><x.icon className="size-5" strokeWidth={2} /></span>
+            </div>
+            <div className="num mt-1 whitespace-nowrap font-[family-name:var(--font-display)] text-[22px] font-bold tracking-[-0.02em] xl:text-[26px]">{x.value}</div>
+            <div className="mt-0.5 text-[14px] leading-snug text-muted">{x.sub}</div>
+          </Card>
+        ))}
+      </div>
+
+      <div className="mb-5 grid gap-5 lg:grid-cols-[1fr_1fr]">
+        {/* Le détail du résultat, comme un ticket */}
+        <Card className="overflow-hidden">
+          <CardHeader className="px-7 pt-6" title={<span className="text-[18px]">D'où vient ce résultat</span>} hint="Ventes moins tout ce que la période a coûté" />
+          <dl className="px-7 pb-5 text-[16px]">
             <div className="flex justify-between py-2">
-              <dt className="font-[family-name:var(--font-display)] font-medium">Ventes</dt>
+              <dt className="font-medium">Ventes</dt>
               <dd className="num font-semibold">{mad(t.sales)}</dd>
             </div>
             {lines.map((l) => (
@@ -79,13 +124,10 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
               </div>
             ))}
             <div className="mt-1 flex justify-between border-t-2 border-ink pt-3">
-              <dt className="font-[family-name:var(--font-display)] font-semibold">{gain ? "Gain" : "Perte"}</dt>
-              <dd className={cn("num font-semibold", gain ? "text-ok" : "text-bad")}>{mad(Math.abs(t.result))}</dd>
+              <dt className="font-semibold">{gain ? "Gain" : "Perte"}</dt>
+              <dd className={cn("num font-bold", gain ? "text-ok" : "text-bad")}>{mad(Math.abs(t.result))}</dd>
             </div>
           </dl>
-          <div className="border-t border-line bg-subtle/60 px-7 py-3 text-[14px] text-muted">
-            {stats.tickets} tickets · {mad(stats.avgTicket)} par ticket en moyenne
-          </div>
         </Card>
 
         {/* 2 — À commander */}
@@ -100,11 +142,11 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
           ) : (
             <ul className="flex-1 px-7 pb-3">
               {stock.alerts.slice(0, 6).map((a) => (
-                <li key={a.id} className="border-t border-line first:border-0"><Link href={`/produits/${a.id}`} className="-mx-3 flex items-center gap-4 rounded-lg px-3 py-3.5 hover:bg-subtle/60">
-                  <span className={cn("size-2.5 shrink-0 rounded-full", a.status === "out" ? "bg-bad" : a.status === "low" ? "bg-accent" : "bg-faint")} />
+                <li key={a.id} className="border-t border-line first:border-0"><Link href={`/produits/${a.id}`} className="-mx-3 flex items-center gap-4 rounded-xl px-3 py-3.5 hover:bg-subtle/60">
+                  <span className={cn("size-2.5 shrink-0 rounded-full", a.status === "out" ? "bg-bad" : a.status === "low" ? "bg-[#f59f00]" : "bg-faint")} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-[family-name:var(--font-display)] text-[16px] font-medium">{a.name}</div>
-                    <div className="text-[14px] text-muted">
+                    <div className="text-[15px] text-muted">
                       {a.status === "out" ? "Rupture de stock" : `Il reste ${qty(a.quantity, a.unit)}`}
                       {a.daysLeft !== null && a.status !== "out" && ` · ${a.daysLeft < 1 ? "moins d'un jour" : `environ ${Math.floor(a.daysLeft)} jour${a.daysLeft >= 2 ? "s" : ""}`}`}
                     </div>
@@ -117,13 +159,13 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
               ))}
             </ul>
           )}
-          <div className="mt-auto border-t border-line bg-subtle/60 px-7 py-3 text-[14px] text-muted">
+          <div className="mt-auto border-t border-line bg-subtle/60 px-7 py-3 text-[15px] text-muted">
             Valeur du stock : <span className="num font-medium text-ink">{mad(stock.value)}</span> · {stock.productCount} produits
           </div>
         </Card>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+      <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
         {/* 3 — Évolution */}
         <Card className="px-7 py-6">
           <h2 className="mb-4 text-[18px] font-semibold">Ventes et dépenses par jour</h2>
@@ -132,20 +174,20 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
 
         {/* 4 — Meilleures ventes */}
         <Card className="px-7 py-6">
-          <h2 className="mb-4 text-[18px] font-semibold">Meilleures ventes</h2>
+          <div className="mb-4 flex items-center justify-between gap-3"><h2 className="text-[18px] font-semibold">Meilleures ventes</h2><Link href="/rapports" className="text-[15px] font-semibold text-accent-ink">Par période</Link></div>
           {sellers.length === 0 ? (
             <Empty title="Pas encore de vente" text="Les ventes de la caisse apparaîtront ici." />
           ) : (
             <ol className="space-y-4">
-              {sellers.map((s) => (
+              {sellers.map((s, i) => (
                 <li key={s.name}>
                   <div className="flex items-baseline justify-between gap-3">
-                    <span className="truncate font-[family-name:var(--font-display)] text-[15px]">{s.name}</span>
-                    <span className="num shrink-0 text-[15px] font-medium">{mad(s.revenue)}</span>
+                    <span className="truncate font-[family-name:var(--font-display)] text-[16px]">{s.name}</span>
+                    <span className="num shrink-0 text-[16px] font-medium">{mad(s.revenue)}</span>
                   </div>
                   <div className="mt-1.5 flex items-center gap-3">
-                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-subtle">
-                      <div className="h-full rounded-full bg-accent" style={{ width: `${(s.revenue / maxSell) * 100}%` }} />
+                    <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-fill">
+                      <div className={cn("h-full rounded-full", BAR[i % BAR.length])} style={{ width: `${(s.revenue / maxSell) * 100}%` }} />
                     </div>
                     <span className="num w-20 text-right text-[13px] text-muted">{n(s.qty)} vendus</span>
                   </div>

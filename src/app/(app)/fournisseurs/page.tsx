@@ -25,12 +25,12 @@ export default async function SuppliersPage() {
               <li key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line/70 px-5 py-3.5 last:border-0">
                 <div className="min-w-0 flex-1">
                   <div className="text-[16px] font-medium">{s.name}</div>
-                  <div className="text-[13.5px] text-muted">
+                  <div className="text-[14px] text-muted">
                     {[s.contact_name, s.phone, s.payment_terms, `livre en ${s.lead_time_days} j`].filter(Boolean).join(" · ")}
                   </div>
                 </div>
                 <div className="text-right">
-                  <div className="num text-[15px] font-semibold">{mad(Number(s.bought))}</div>
+                  <div className="num text-[16px] font-semibold">{mad(Number(s.bought))}</div>
                   <div className="text-[13px] text-muted">reçus sur 30 jours · {s.products} produits</div>
                 </div>
                 <div className="flex items-center gap-1">

@@ -9,7 +9,7 @@ import { checkout, pendingOrders, rejectOrder, type PendingOrder, type Ticket } 
 export interface PosItem { id: string; name: string; category: string; price: number }
 
 const money = (v: number) => v.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const chip = (on: boolean) => cn("h-14 shrink-0 rounded-xl border px-5 text-[16px] font-medium select-none", on ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 active:bg-subtle");
+const chip = (on: boolean) => cn("h-14 shrink-0 rounded-xl border px-5 text-[16px] font-medium select-none", on ? "border-night bg-night text-white" : "border-line bg-surface text-ink-2 active:bg-subtle");
 const newId = () => crypto.randomUUID();
 
 /** The printed ticket. Hidden on screen, alone on paper. */
@@ -131,7 +131,7 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
             {done.discount > 0 && <p className="text-[15px] text-muted">Remise de <span className="num">{money(done.discount)} MAD</span> comprise</p>}
             {done.change !== null && done.change > 0 && <p className="mt-3 rounded-xl bg-accent-soft py-3 text-[22px] font-semibold text-accent">À rendre : <span className="num">{money(done.change)} MAD</span></p>}
             <div className="mt-6 grid gap-3">
-              <button type="button" onClick={reset} className="h-16 rounded-xl bg-accent text-[19px] font-semibold text-white active:opacity-90">Nouvelle vente</button>
+              <button type="button" onClick={reset} className="h-16 brand rounded-2xl text-[19px] font-bold shadow-[0_12px_24px_-12px_rgb(240_53_106/0.8)] active:opacity-90">Nouvelle vente</button>
               <button type="button" onClick={() => window.print()} className="flex h-14 items-center justify-center gap-2 rounded-xl border border-line text-[16px] font-medium active:bg-subtle"><Printer className="size-5" /> Imprimer le ticket</button>
             </div>
           </div>
@@ -213,7 +213,7 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
             {discount > 0 && <button type="button" aria-label="Retirer la remise" onClick={() => setDisc(null)} className="grid size-12 shrink-0 place-items-center rounded-xl border border-line active:bg-subtle"><X className="size-5" /></button>}
           </div>
           <div className="flex items-baseline justify-between px-1"><span className="text-[16px] text-muted">{count} article{count > 1 ? "s" : ""}</span><span className="num text-[32px] font-semibold leading-none">{money(total)} <span className="text-[18px]">MAD</span></span></div>
-          <button type="button" disabled={lines.length === 0} onClick={() => { setPaying(true); setError(null); }} className="h-16 w-full rounded-xl bg-accent text-[20px] font-semibold text-white active:opacity-90 disabled:opacity-40">Encaisser</button>
+          <button type="button" disabled={lines.length === 0} onClick={() => { setPaying(true); setError(null); }} className="h-16 w-full brand rounded-2xl text-[20px] font-bold shadow-[0_12px_24px_-12px_rgb(240_53_106/0.8)] active:opacity-90 disabled:opacity-40">Encaisser</button>
         </div>
       </aside>
 
@@ -239,7 +239,7 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
             <p className="mb-3 flex items-baseline justify-between px-1"><span className="text-muted">Total</span><span className="num text-[28px] font-semibold">{money(openOrder.total)} MAD</span></p>
             <div className="grid grid-cols-[1fr_2fr] gap-2">
               <button type="button" onClick={() => { const o = openOrder; if (!confirm("Refuser cette commande ?")) return; start(async () => { const r = await rejectOrder(o.id); if (r?.ok) { setOrders((os) => os.filter((x) => x.id !== o.id)); setOpenOrder(null); } }); }} className="h-16 rounded-xl border border-line bg-surface text-[17px] font-medium text-bad active:bg-subtle">Refuser</button>
-              <button type="button" onClick={() => takeOrder(openOrder)} className="h-16 rounded-xl bg-accent text-[19px] font-semibold text-white active:opacity-90">Encaisser</button>
+              <button type="button" onClick={() => takeOrder(openOrder)} className="h-16 brand rounded-2xl text-[19px] font-bold shadow-[0_12px_24px_-12px_rgb(240_53_106/0.8)] active:opacity-90">Encaisser</button>
             </div>
           </div>
         </div>
@@ -272,7 +272,7 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
               <button type="button" aria-label="Effacer le dernier chiffre" className={padKey} onClick={() => setDiscText((v) => typeKey(v, "back"))}><Delete className="size-6" /></button>
             </div>
             {discTyped !== null && !discOk && <p role="alert" className="mt-3 rounded-xl bg-bad-soft px-4 py-3 text-[15px] text-bad">{discKind === "PERCENT" ? "La remise ne peut pas dépasser 100 %." : "La remise dépasse le total du ticket."}</p>}
-            <button type="button" disabled={!discOk} onClick={() => { setDisc({ kind: discKind, value: discTyped! }); setDiscOpen(false); }} className="mt-3 h-16 w-full rounded-xl bg-accent text-[20px] font-semibold text-white active:opacity-90 disabled:opacity-40">Appliquer la remise</button>
+            <button type="button" disabled={!discOk} onClick={() => { setDisc({ kind: discKind, value: discTyped! }); setDiscOpen(false); }} className="mt-3 h-16 w-full brand rounded-2xl text-[20px] font-bold shadow-[0_12px_24px_-12px_rgb(240_53_106/0.8)] active:opacity-90 disabled:opacity-40">Appliquer la remise</button>
           </div>
         </div>
       )}
@@ -310,7 +310,7 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
               </>
             )}
             {error && <p role="alert" className="mt-3 rounded-xl bg-bad-soft px-4 py-3 text-[15px] text-bad">{error}</p>}
-            <button type="button" disabled={pending || !canPay} onClick={pay} className="mt-3 h-16 w-full rounded-xl bg-accent text-[20px] font-semibold text-white active:opacity-90 disabled:opacity-40">{pending ? "Enregistrement…" : "Valider le paiement"}</button>
+            <button type="button" disabled={pending || !canPay} onClick={pay} className="mt-3 h-16 w-full brand rounded-2xl text-[20px] font-bold shadow-[0_12px_24px_-12px_rgb(240_53_106/0.8)] active:opacity-90 disabled:opacity-40">{pending ? "Enregistrement…" : "Valider le paiement"}</button>
           </div>
         </div>
       )}

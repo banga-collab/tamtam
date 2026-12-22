@@ -18,13 +18,13 @@ export function AddRecipe({ categories }: { categories: string[] }) {
           <Field group label="C'est…">
             <div className="grid grid-cols-2 gap-1.5">
               {[["DISH", "Un plat vendu"], ["SUB", "Une préparation"]].map(([k, l], i) => (
-                <label key={k} className="flex h-11 cursor-pointer items-center justify-center rounded-lg border border-line text-[14px] has-[:checked]:border-accent has-[:checked]:bg-accent-soft">
+                <label key={k} className="flex h-11 cursor-pointer items-center justify-center rounded-xl border border-line text-[15px] has-[:checked]:border-accent has-[:checked]:bg-accent-soft">
                   <input type="radio" name="kind" value={k} defaultChecked={v.kind ? v.kind === k : i === 0} className="sr-only" />{l}
                 </label>
               ))}
             </div>
           </Field>
-          <p className="-mt-2 text-[13.5px] text-muted">Une préparation (pâte, sauce) n'est pas vendue seule : elle sert dans d'autres recettes. Laissez alors la famille et le prix vides.</p>
+          <p className="-mt-2 text-[14px] text-muted">Une préparation (pâte, sauce) n'est pas vendue seule : elle sert dans d'autres recettes. Laissez alors la famille et le prix vides.</p>
           <Field label="Famille sur la carte" error={err.menuCategory}>
             <input name="menuCategory" defaultValue={v.menuCategory} list="menu-cats" className={inputCls} placeholder="Boissons, Plats…" aria-invalid={!!err.menuCategory} />
             <datalist id="menu-cats">{categories.map((c) => <option key={c} value={c} />)}</datalist>

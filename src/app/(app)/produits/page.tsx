@@ -38,7 +38,7 @@ export default async function ProduitsPage({ searchParams }: PageProps<"/produit
     const str = s.toString();
     return str ? `/produits?${str}` : "/produits";
   };
-  const chip = (active: boolean) => cn("h-9 whitespace-nowrap rounded-lg px-3 text-[14px] leading-9", active ? "bg-ink text-canvas" : "text-ink-2 hover:bg-subtle");
+  const chip = (active: boolean) => cn("h-11 whitespace-nowrap rounded-full px-4 text-[16px] leading-[44px]", active ? "bg-accent-soft font-semibold text-accent-ink" : "text-ink-2 hover:bg-subtle");
 
   return (
     <div className="animate-rise">
@@ -59,7 +59,7 @@ export default async function ProduitsPage({ searchParams }: PageProps<"/produit
               {cat && <input type="hidden" name="cat" value={cat} />}
               {status && <input type="hidden" name="status" value={status} />}
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint" />
-              <input name="q" defaultValue={q} placeholder="Rechercher un produit…" aria-label="Rechercher un produit" className="h-11 w-72 max-w-full rounded-lg border border-line pl-10 pr-3 text-[15px] outline-none focus:border-accent" />
+              <input name="q" defaultValue={q} placeholder="Rechercher un produit…" aria-label="Rechercher un produit" className="h-11 w-72 max-w-full rounded-full border border-transparent bg-fill pl-10 pr-3 text-[16px] outline-none focus:border-accent focus:bg-surface" />
             </form>
             <div className="flex gap-1">
               {STATUS.map((s) => (
@@ -89,7 +89,7 @@ export default async function ProduitsPage({ searchParams }: PageProps<"/produit
                   <span className={cn("size-2.5 shrink-0 rounded-full", p.status === "out" ? "bg-bad" : p.status === "low" ? "bg-accent" : "bg-ok/60")} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[16px] font-medium">{p.name}</div>
-                    <div className="truncate font-sans text-[13.5px] text-muted">{p.category}{p.supplier ? ` · ${p.supplier}` : ""}</div>
+                    <div className="truncate font-sans text-[14px] text-muted">{p.category}{p.supplier ? ` · ${p.supplier}` : ""}</div>
                   </div>
                   {p.status !== "ok" && <Badge tone={p.status === "out" ? "bad" : "accent"} className="max-sm:hidden">{p.status === "out" ? "Rupture" : "Stock bas"}</Badge>}
                   <div className="w-28 shrink-0 text-right">

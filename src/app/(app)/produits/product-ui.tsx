@@ -98,7 +98,7 @@ export function StockActions({ p }: { p: ProductLite }) {
             <Field group label="Pourquoi ?" error={err.reason}>
               <div className="space-y-1.5">
                 {REASONS.map(([value, label]) => (
-                  <label key={value} className="flex h-11 cursor-pointer items-center gap-3 rounded-lg border border-line px-3.5 text-[15px] has-[:checked]:border-ink has-[:checked]:bg-subtle">
+                  <label key={value} className="flex h-11 cursor-pointer items-center gap-3 rounded-xl border border-line px-3.5 text-[16px] has-[:checked]:border-accent has-[:checked]:bg-accent-soft">
                     <input type="radio" name="reason" value={value} defaultChecked={v.reason === value} className="size-4 accent-[#0f7b5f]" />
                     {label}
                   </label>
@@ -154,7 +154,7 @@ export function AddProduct({ categories, suppliers }: { categories: { id: string
           <Field group label="Comment le comptez-vous ?" error={err.measure}>
             <div className="grid grid-cols-3 gap-1.5">
               {[["g", "Au poids (kg)"], ["ml", "Au volume (L)"], ["pc", "À la pièce"]].map(([value, label]) => (
-                <label key={value} className="flex h-11 cursor-pointer items-center justify-center rounded-lg border border-line text-[14px] has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-canvas">
+                <label key={value} className="flex h-11 cursor-pointer items-center justify-center rounded-xl border border-line text-[15px] has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:checked]:font-semibold has-[:checked]:text-accent-ink">
                   <input type="radio" name="measure" value={value} checked={measure === value} onChange={() => setMeasure(value)} className="sr-only" />
                   {label}
                 </label>
@@ -186,7 +186,7 @@ export function AddProduct({ categories, suppliers }: { categories: { id: string
               {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </Field>
-          <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-line px-3.5 py-3 text-[14px]">
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line px-3.5 py-3 text-[15px]">
             <input type="checkbox" name="equipment" defaultChecked={!!v.equipment} className="mt-1 size-4 accent-[#0f7b5f]" />
             <span>
               <span className="block font-medium text-ink">C'est du matériel réutilisable</span>

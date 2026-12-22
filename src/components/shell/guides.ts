@@ -248,13 +248,25 @@ const G: [RegExp, Guide][] = [
     ],
     tip: "CNSS, AMO et IR sont calculés pour vous.",
   }],
-  [/^\/rapports/, {
-    goal: "Voir le résultat du mois et exporter les chiffres.",
+  [/^\/direction/, {
+    goal: "Voir les chiffres du restaurant et les comparer à la période d'avant.",
     steps: [
-      "Choisissez le mois.",
-      "Lisez le résultat : ventes moins tous les coûts.",
+      "Choisissez la période, ou deux dates.",
+      "Lisez le gain en haut, puis les chiffres en dessous.",
+      "La flèche verte ou rouge compare avec la période d'avant, de même durée.",
+      "Touchez « Excel » pour emporter les chiffres jour par jour.",
+    ],
+    tip: "Rien à saisir ici : cette page sert seulement à lire.",
+  }],
+  [/^\/rapports/, {
+    goal: "Voir les ventes, les charges et les salaires d'une période, et les exporter.",
+    steps: [
+      "Choisissez la période, ou deux dates.",
+      "Dans « Meilleures ventes », filtrez par famille ou par nom de plat.",
+      "Lisez les charges, les salaires, les achats et les pertes.",
       "Touchez « Excel » sur un tableau pour l'ouvrir dans Excel.",
     ],
+    tip: "Le fichier Excel suit la période et les filtres choisis.",
   }],
   [/^\/equipe/, {
     goal: "Donner à chacun l'accès dont il a besoin, pas plus.",

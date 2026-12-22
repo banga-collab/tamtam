@@ -15,7 +15,7 @@ export default async function MenuPage() {
       <div className="space-y-5">
         {groups.map((g) => (
           <Card key={g.section} className="overflow-hidden">
-            <h2 className="border-b border-line bg-subtle/60 px-5 py-2.5 text-[14px] font-medium">{g.section}</h2>
+            <h2 className="border-b border-line bg-subtle/60 px-5 py-2.5 text-[15px] font-medium">{g.section}</h2>
             <ul>
               {g.items.map((i) => (
                 <li key={i.href} className="border-b border-line/70 last:border-0">

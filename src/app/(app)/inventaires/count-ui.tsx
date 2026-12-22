@@ -22,7 +22,7 @@ export function NewCount({ categories, places }: { categories: { id: string; nam
         </select>
       )}
       <Button type="submit" variant="primary" disabled={pending}>{pending ? "Préparation…" : "Commencer un inventaire"}</Button>
-      {state && !state.ok && <p role="alert" className="w-full text-[14px] text-bad">{state.message}</p>}
+      {state && !state.ok && <p role="alert" className="w-full text-[15px] text-bad">{state.message}</p>}
     </form>
   );
 }

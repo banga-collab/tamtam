@@ -10,14 +10,14 @@ export default async function ImportSalesPage() {
   await getContext("sales");
   return (
     <div className="animate-rise">
-      <Link href="/ventes" className="mb-4 inline-flex h-11 items-center gap-1.5 text-[14px] text-muted hover:text-ink"><ArrowLeft className="size-4" /> Retour aux ventes</Link>
+      <Link href="/ventes" className="mb-4 inline-flex h-11 items-center gap-1.5 text-[15px] text-muted hover:text-ink"><ArrowLeft className="size-4" /> Retour aux ventes</Link>
       <PageHeader title="Importer des ventes" description="Pour charger d'un coup les ventes d'une journée ou d'une période." />
       <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
         <Card><ImportForm /></Card>
-        <Card className="self-start px-6 py-5 text-[14.5px] leading-6 text-ink-2">
-          <h2 className="mb-2 text-[15px] font-semibold text-ink">Format attendu</h2>
+        <Card className="self-start px-6 py-5 text-[15px] leading-6 text-ink-2">
+          <h2 className="mb-2 text-[16px] font-semibold text-ink">Format attendu</h2>
           <p>Une ligne par article vendu :</p>
-          <p className="num my-2 rounded-md bg-subtle px-3 py-2 font-mono text-[13px]">date ; article ; quantité ; prix</p>
+          <p className="num my-2 rounded-[10px] bg-subtle px-3 py-2 font-mono text-[13px]">date ; article ; quantité ; prix</p>
           <ul className="list-disc space-y-1 pl-5">
             <li>Date : 18/12/2026 ou 2026-12-18.</li>
             <li>Article : le même nom que sur votre carte (accents et majuscules sans importance).</li>

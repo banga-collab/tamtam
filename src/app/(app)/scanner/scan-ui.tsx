@@ -19,7 +19,7 @@ declare global { interface Window { BarcodeDetector?: new (o?: { formats?: strin
 /** "pièces" → "pièce" after the number 1; kg and L stay as they are. */
 const one = (unit: string) => unit.replace(/s$/, "");
 const fmt = (v: number) => v.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
-const chip = (on: boolean) => cn("h-14 rounded-xl border px-5 text-[16px] font-medium select-none", on ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 active:bg-subtle");
+const chip = (on: boolean) => cn("h-14 rounded-full border px-5 text-[16px] font-medium select-none", on ? "border-accent/30 bg-accent-soft font-semibold text-accent-ink" : "border-line bg-surface text-ink-2 active:bg-subtle");
 const clean = (raw: string) => raw.replace(/[\s\u0000-\u001f]/g, "").slice(0, 64);
 
 export function ScanScreen({ products, codes: initialCodes }: { products: ScanProduct[]; codes: ScanCode[] }) {
@@ -194,7 +194,7 @@ export function ScanScreen({ products, codes: initialCodes }: { products: ScanPr
         </button>
       </form>
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface p-3">
-        <label htmlFor="sans-code" className="w-full text-[14px] font-medium text-ink-2">Sans code-barres : choisissez le produit</label>
+        <label htmlFor="sans-code" className="w-full text-[15px] font-medium text-ink-2">Sans code-barres : choisissez le produit</label>
         <select id="sans-code" value={picked} onChange={(e) => setPicked(e.target.value)} className="h-14 min-w-0 flex-1 basis-60 rounded-xl border border-line bg-surface px-3 text-[17px]">
           <option value="">— Choisir un produit —</option>
           {[...products].sort((a, b) => a.name.localeCompare(b.name, "fr")).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -214,12 +214,12 @@ export function ScanScreen({ products, codes: initialCodes }: { products: ScanPr
           );
         })()}
       </div>
-      {camError && <p role="alert" className="rounded-xl bg-warn-soft px-4 py-3 text-[15px] text-warn">{camError}</p>}
+      {camError && <p role="alert" className="rounded-xl bg-warn-soft px-4 py-3 text-[16px] text-warn">{camError}</p>}
       {cam && (
         <div className="relative overflow-hidden rounded-2xl bg-black">
           <video ref={video} playsInline muted className="mx-auto max-h-[38dvh] w-full object-cover" />
           <div className="pointer-events-none absolute inset-x-[12%] top-1/2 h-0.5 -translate-y-1/2 bg-red-500/80" />
-          <p className="absolute inset-x-0 bottom-2 text-center text-[14px] text-white/90">Placez le code-barres sur la ligne rouge</p>
+          <p className="absolute inset-x-0 bottom-2 text-center text-[15px] text-white/90">Placez le code-barres sur la ligne rouge</p>
         </div>
       )}
 
@@ -236,12 +236,12 @@ export function ScanScreen({ products, codes: initialCodes }: { products: ScanPr
               <li key={l.codeId} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line/70 px-4 py-3 last:border-0">
                 <div className="min-w-0 flex-1 basis-48">
                   <div className="truncate text-[17px] font-medium">{p.name}</div>
-                  <div className="text-[14px] text-muted">{l.scans} × {c.label} = <span className="num font-semibold text-ink">{fmt(units / p.unitFactor)} {p.unitLabel}</span></div>
+                  <div className="text-[15px] text-muted">{l.scans} × {c.label} = <span className="num font-semibold text-ink">{fmt(units / p.unitFactor)} {p.unitLabel}</span></div>
                 </div>
                 <button type="button" aria-label="Un scan de moins" onClick={() => addScan(l.codeId, -1)} className="grid size-12 place-items-center rounded-xl border border-line active:bg-subtle">{l.scans === 1 ? <X className="size-5" /> : <Minus className="size-5" />}</button>
                 <span className="num w-8 text-center text-[19px] font-semibold">{l.scans}</span>
                 <button type="button" aria-label="Un scan de plus" onClick={() => addScan(l.codeId, 1)} className="grid size-12 place-items-center rounded-xl border border-line active:bg-subtle"><Plus className="size-5" /></button>
-                <div className="num w-32 text-right text-[13.5px] text-muted">
+                <div className="num w-32 text-right text-[14px] text-muted">
                   Stock : {fmt(p.stock / p.unitFactor)} → <span className="font-semibold text-ink">{fmt((p.stock + (mode === "IN" ? units : -units)) / p.unitFactor)}</span>
                 </div>
               </li>
@@ -252,7 +252,7 @@ export function ScanScreen({ products, codes: initialCodes }: { products: ScanPr
       <button type="button" disabled={rows.length === 0 || pending} onClick={save} className="h-16 w-full rounded-xl bg-accent text-[20px] font-semibold text-white active:opacity-90 disabled:opacity-40">
         {pending ? "Enregistrement…" : mode === "IN" ? "Valider l'entrée en stock" : "Valider la sortie du stock"}
       </button>
-      {mode === "IN" && <p className="text-[13.5px] text-muted">L'entrée est valorisée au coût moyen du produit. Pour enregistrer le prix payé, utilisez « Achat rapide ».</p>}
+      {mode === "IN" && <p className="text-[14px] text-muted">L'entrée est valorisée au coût moyen du produit. Pour enregistrer le prix payé, utilisez « Achat rapide ».</p>}
 
       <KnownCodes codes={codes} byId={byId} onRemove={(id) => { setCodes((cs) => cs.filter((c) => c.id !== id)); setLines((ls) => ls.filter((l) => l.codeId !== id)); }} />
 
@@ -289,8 +289,8 @@ function NewCode({ code, products, onCancel, onSaved }: { code: string; products
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
             <p className="text-[18px] font-semibold">Code inconnu</p>
-            <p className="num text-[15px] text-muted">{code}</p>
-            <p className="mt-1 text-[14.5px] text-ink-2">À quel produit correspond-il ? Il sera reconnu tout seul la prochaine fois.</p>
+            <p className="num text-[16px] text-muted">{code}</p>
+            <p className="mt-1 text-[15px] text-ink-2">À quel produit correspond-il ? Il sera reconnu tout seul la prochaine fois.</p>
           </div>
           <button type="button" aria-label="Fermer" onClick={onCancel} className="grid size-12 shrink-0 place-items-center rounded-xl border border-line bg-surface active:bg-subtle"><X className="size-5" /></button>
         </div>
@@ -300,7 +300,7 @@ function NewCode({ code, products, onCancel, onSaved }: { code: string; products
             <div className="grid max-h-[46dvh] gap-1.5 overflow-y-auto">
               {list.map((p) => (
                 <button type="button" key={p.id} onClick={() => { setPick(p); setKind(p.packUnits > 1 ? "PACK" : "ONE"); }} className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 text-left active:bg-subtle">
-                  <span className="text-[16px] font-medium">{p.name}</span><span className="text-[13.5px] text-muted">{p.pack}</span>
+                  <span className="text-[16px] font-medium">{p.name}</span><span className="text-[14px] text-muted">{p.pack}</span>
                 </button>
               ))}
               {list.length === 0 && <p className="py-6 text-center text-muted">Aucun produit. Créez-le d'abord dans « Stock ».</p>}
@@ -309,9 +309,9 @@ function NewCode({ code, products, onCancel, onSaved }: { code: string; products
         ) : (
           <>
             <button type="button" onClick={() => setPick(null)} className="mb-3 flex min-h-14 w-full items-center justify-between rounded-xl border border-accent bg-accent-soft px-4 text-left">
-              <span className="text-[17px] font-semibold">{pick.name}</span><span className="text-[14px] text-accent">Changer</span>
+              <span className="text-[17px] font-semibold">{pick.name}</span><span className="text-[15px] text-accent">Changer</span>
             </button>
-            <p className="mb-2 text-[15px] font-medium">Ce code est sur :</p>
+            <p className="mb-2 text-[16px] font-medium">Ce code est sur :</p>
             <div className="grid gap-2">
               {pick.packUnits > 1 && (
                 <button type="button" onClick={() => setKind("PACK")} className={cn(chip(kind === "PACK"), "text-left")}>{pick.pack} = {fmt(pick.packUnits / pick.unitFactor)} {pick.unitLabel}</button>
@@ -325,7 +325,7 @@ function NewCode({ code, products, onCancel, onSaved }: { code: string; products
                 </label>
               )}
             </div>
-            {err && <p role="alert" className="mt-3 rounded-xl bg-bad-soft px-4 py-3 text-[15px] text-bad">{err}</p>}
+            {err && <p role="alert" className="mt-3 rounded-xl bg-bad-soft px-4 py-3 text-[16px] text-bad">{err}</p>}
             <button type="button" disabled={pending || !(units > 0)} onClick={save} className="mt-3 h-16 w-full rounded-xl bg-accent text-[19px] font-semibold text-white active:opacity-90 disabled:opacity-40">
               {pending ? "Enregistrement…" : `Enregistrer${units > 0 ? ` : 1 scan = ${fmt(units / pick.unitFactor)} ${pick.unitLabel}` : ""}`}
             </button>
@@ -348,8 +348,8 @@ function KnownCodes({ codes, byId, onRemove }: { codes: ScanCode[]; byId: Map<st
           return (
             <li key={c.id} className="flex items-center gap-3 border-b border-line/70 px-5 py-2.5 last:border-0">
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[15.5px] font-medium">{p?.name ?? "Produit archivé"} · {c.label}</div>
-                <div className="num text-[13.5px] text-muted">{c.code} · 1 scan = {p ? `${fmt(c.unitsPerScan / p.unitFactor)} ${p.unitLabel}` : c.unitsPerScan}</div>
+                <div className="truncate text-[16px] font-medium">{p?.name ?? "Produit archivé"} · {c.label}</div>
+                <div className="num text-[14px] text-muted">{c.code} · 1 scan = {p ? `${fmt(c.unitsPerScan / p.unitFactor)} ${p.unitLabel}` : c.unitsPerScan}</div>
               </div>
               <button type="button" aria-label={`Retirer le code ${c.code}`} onClick={() => { if (confirm("Retirer ce code ?")) start(async () => { const r = await removeBarcode(c.id); if (r.ok) onRemove(c.id); }); }} className="grid size-12 place-items-center rounded-xl border border-line text-muted active:bg-subtle"><Trash2 className="size-5" /></button>
             </li>

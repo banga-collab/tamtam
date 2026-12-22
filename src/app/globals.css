@@ -1,47 +1,68 @@
 @import "tailwindcss";
 
 /*
- * RestaurantOS design tokens.
- * Neutral, calm surfaces; one accent (emerald); semantic colours used only for status. One typeface: Inter.
+ * Tamtam OS design tokens. Warm orange on a light page (the colours the owner chose).
+ * Flat surfaces separated by hairlines, modest corners, a display typeface for titles and figures.
  */
 @theme {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-body), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
+  --font-display: var(--font-title), var(--font-body), system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
 
-  --color-canvas: #f7f8fa;
+  --color-canvas: #f5f6fa;
   --color-surface: #ffffff;
-  --color-subtle: #f1f3f6;
-  --color-line: #e7e9ee;
-  --color-line-strong: #d6dae1;
+  --color-subtle: #f5f6fa;
+  --color-fill: #eef0f5;
+  --color-fill-strong: #e2e5ec;
+  --color-line: #e4e7ee;
+  --color-line-strong: #cbd0db;
 
-  --color-ink: #20242c;
-  --color-ink-2: #4a505c;
-  --color-muted: #6b717d;
-  --color-faint: #8d929c;
+  --color-ink: #1c1c1e;
+  --color-ink-2: #3a3a3c;
+  --color-muted: #636366;
+  --color-faint: #8e8e93;
 
-  --color-side: #171a20;
-  --color-side-2: #1f232b;
-  --color-side-line: #2a2f38;
-  --color-side-ink: #c9ccd3;
-  --color-side-muted: #8d929c;
+  /* Dark blue: till header, main buttons */
+  --color-side: #141a2b;
+  --color-side-2: #232b42;
+  --color-side-line: #2c3550;
+  --color-side-ink: #dfe3ee;
+  --color-side-muted: #98a1b8;
+  --color-night: #141a2b;
+  --color-night-hover: #232b42;
 
-  --color-accent: #0f7b5f;
-  --color-accent-hover: #0c6a52;
-  --color-accent-soft: #e6f4ef;
-  --color-accent-ink: #0a5a46;
+  --color-accent: #e8590c;
+  --color-accent-hover: #c94a08;
+  --color-accent-soft: #fff0e6;
+  --color-accent-ink: #b8430a;
 
-  --color-ok: #2f9e6b;
-  --color-ok-soft: #e8f6ef;
-  --color-warn: #b7791f;
-  --color-warn-soft: #fdf4e3;
-  --color-bad: #c2453d;
-  --color-bad-soft: #fbecea;
+  --color-sky: #0a78c2;
+  --color-sky-soft: #e6f2fb;
+  --color-violet: #6d4fd6;
+  --color-violet-soft: #efeafc;
+  --color-rose: #e0356a;
+  --color-rose-soft: #fde9f0;
 
-  --radius-card: 12px;
-  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04);
-  --shadow-pop: 0 12px 32px -8px rgb(16 24 40 / 0.18), 0 2px 6px rgb(16 24 40 / 0.06);
+  --color-ok: #248a3d;
+  --color-ok-soft: #e7f4ea;
+  --color-warn: #9a5b00;
+  --color-warn-soft: #fdf1d8;
+  --color-bad: #d70015;
+  --color-bad-soft: #fde8ea;
+
+  --radius-card: 18px;
+  --shadow-card: 0 1px 2px rgb(20 26 43 / 0.04), 0 8px 24px -16px rgb(20 26 43 / 0.12);
+  --shadow-bar: 0 0 0 1px var(--color-line), 0 10px 30px -12px rgb(20 26 43 / 0.25);
+  --shadow-pop: 0 0 0 1px var(--color-line), 0 24px 60px -16px rgb(20 26 43 / 0.35);
 }
+
+/* The orange to pink block: selected menu entry, total of the period, pay button. */
+.brand { background: linear-gradient(105deg, #ff9a3d 0%, #f9622e 42%, #f0356a 100%); color: #fff; }
+
+.brand-text { background: linear-gradient(100deg, #f9622e, #f0356a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* Bars that float over the page (action bar of a long form). */
+.material { background: #fff; box-shadow: var(--shadow-bar); }
 
 html {
   background: var(--color-canvas);
@@ -50,8 +71,13 @@ html {
 }
 
 body {
-  font-feature-settings: "cv11", "ss01";
+  -webkit-tap-highlight-color: transparent;
+  text-rendering: optimizeLegibility;
 }
+
+/* Every control answers a touch at once. */
+button, a, summary, select, [role="tab"] { touch-action: manipulation; }
+
 
 .num {
   font-variant-numeric: tabular-nums;
@@ -63,18 +89,28 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 3px solid color-mix(in srgb, var(--color-accent) 55%, transparent);
   outline-offset: 2px;
 }
 
 @keyframes rise {
-  from { opacity: 0; transform: translateY(4px); }
+  from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
 }
-.animate-rise { animation: rise 180ms ease-out both; }
+.animate-rise { animation: rise 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+@keyframes sheet {
+  from { opacity: 0; transform: translateY(28px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.animate-sheet { animation: sheet 320ms cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+.animate-fade { animation: fade 200ms ease-out both; }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-rise { animation: none; }
+  .animate-rise, .animate-sheet, .animate-fade { animation: none; }
+  * { transition-duration: 0.01ms !important; }
 }
 
 /* Horizontal chip rows scroll by touch or wheel, without a visible bar. */

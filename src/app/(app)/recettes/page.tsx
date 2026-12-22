@@ -23,14 +23,14 @@ export default async function RecipesPage() {
         <div className="space-y-5">
           {groups.map((g) => (
             <Card key={g.name} className="overflow-hidden">
-              <h2 className="border-b border-line bg-subtle/60 px-5 py-2.5 text-[14px] font-medium">{g.name}</h2>
+              <h2 className="border-b border-line bg-subtle/60 px-5 py-2.5 text-[15px] font-medium">{g.name}</h2>
               <ul>
                 {g.items.map((r) => (
                   <li key={r.recipeId} className="border-b border-line/70 last:border-0">
                     <Link href={`/recettes/${r.recipeId}`} className="flex items-center gap-4 px-5 py-3 hover:bg-subtle/50">
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2 text-[15.5px] font-medium">{r.name}{!r.isActive && <Badge>Retiré de la carte</Badge>}{r.lines === 0 && <Badge tone="warn">Sans ingrédients</Badge>}</div>
-                        <div className="num text-[13.5px] text-muted">{r.cost !== null ? `Coût ${mad(r.cost, { decimals: true })}` : "Coût inconnu"}{r.isSub ? " par portion" : ` · vendu ${mad(r.price, { decimals: true })}`}</div>
+                        <div className="flex flex-wrap items-center gap-2 text-[16px] font-medium">{r.name}{!r.isActive && <Badge>Retiré de la carte</Badge>}{r.lines === 0 && <Badge tone="warn">Sans ingrédients</Badge>}</div>
+                        <div className="num text-[14px] text-muted">{r.cost !== null ? `Coût ${mad(r.cost, { decimals: true })}` : "Coût inconnu"}{r.isSub ? " par portion" : ` · vendu ${mad(r.price, { decimals: true })}`}</div>
                       </div>
                       {r.margin !== null && (
                         <div className="text-right">

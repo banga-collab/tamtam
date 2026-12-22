@@ -18,7 +18,7 @@ export default async function QuickCountPage({ searchParams }: PageProps<"/compt
   const { db, org } = await getContext("stock");
   const places = await listPlaces(db, org.id);
   const lieu = typeof sp.lieu === "string" ? places.find((x) => x.id === sp.lieu) : undefined;
-  const chip = (on: boolean) => cn("inline-flex h-12 shrink-0 items-center rounded-xl border px-4 text-[15px] font-medium", on ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 active:bg-subtle");
+  const chip = (on: boolean) => cn("inline-flex h-12 shrink-0 items-center rounded-full border px-4 text-[16px] font-medium", on ? "border-accent/30 bg-accent-soft font-semibold text-accent-ink" : "border-line bg-surface text-ink-2 active:bg-subtle");
   const r = await db.execute<Record<string, string | null>>(sql`
     SELECT p.id, p.name, u.code AS unit, c.name AS category,
       (SELECT max(k.approved_at) FROM inventory_count_items i JOIN inventory_counts k ON k.id = i.inventory_count_id
@@ -48,7 +48,7 @@ export default async function QuickCountPage({ searchParams }: PageProps<"/compt
           {places.map((x) => <Link key={x.id} href={`/comptage?lieu=${x.id}`} aria-current={lieu?.id === x.id ? "true" : undefined} className={chip(lieu?.id === x.id)}>{x.name}</Link>)}
         </nav>
       )}
-      {lieu && <p className="mb-4 rounded-xl bg-accent-soft px-4 py-3 text-[15px] text-accent-ink">Vous comptez seulement <b>{lieu.name}</b>. Écrivez ce qu'il y a dans ce lieu, pas le stock total.</p>}
+      {lieu && <p className="mb-4 rounded-xl bg-accent-soft px-4 py-3 text-[16px] text-accent-ink">Vous comptez seulement <b>{lieu.name}</b>. Écrivez ce qu'il y a dans ce lieu, pas le stock total.</p>}
 
       {done && done.rows.length > 0 && (() => {
         const gaps = done.rows.map((x) => ({ name: x.name!, avg_cost: x.avg_cost, du: displayUnit(x.unit!), diff: Number(x.counted_quantity) - Number(x.expected_quantity) }));
@@ -58,7 +58,7 @@ export default async function QuickCountPage({ searchParams }: PageProps<"/compt
           <Card className={cn("mb-5 px-5 py-4", off.length ? "border-warn/40" : "border-ok/40")} role="status">
             <h2 className="text-[16px] font-semibold">{off.length === 0 ? "Comptage enregistré : tout correspond." : `Comptage enregistré : ${off.length} écart${off.length > 1 ? "s" : ""}, ${mad(value, { sign: true })}`}</h2>
             {off.length > 0 && (
-              <ul className="mt-2 space-y-1 text-[15px]">
+              <ul className="mt-2 space-y-1 text-[16px]">
                 {off.map((x) => (
                   <li key={x.name} className="flex justify-between gap-3">
                     <span>{x.name}</span>
@@ -67,7 +67,7 @@ export default async function QuickCountPage({ searchParams }: PageProps<"/compt
                 ))}
               </ul>
             )}
-            <p className="mt-2 text-[13.5px] text-muted">Le stock a été corrigé. Le détail est dans « Écarts ».</p>
+            <p className="mt-2 text-[14px] text-muted">Le stock a été corrigé. Le détail est dans « Écarts ».</p>
           </Card>
         );
       })()}
@@ -84,16 +84,16 @@ export default async function QuickCountPage({ searchParams }: PageProps<"/compt
                   <li key={p.id} className="flex items-center gap-4 border-b border-line/70 px-5 py-3 last:border-0">
                     <label htmlFor={`c_${p.id}`} className="min-w-0 flex-1">
                       <span className="block text-[17px] font-medium">{p.name}</span>
-                      <span className="text-[13.5px] text-muted">{ago(p.last_count)}</span>
+                      <span className="text-[14px] text-muted">{ago(p.last_count)}</span>
                     </label>
                     <input id={`c_${p.id}`} name={`c_${p.id}`} inputMode="decimal" placeholder="—" autoComplete="off" className={cn(inputCls, "num h-14 w-28 text-center text-[20px]")} />
-                    <span className="w-14 text-[15px] text-muted">{du.label}</span>
+                    <span className="w-14 text-[16px] text-muted">{du.label}</span>
                   </li>
                 );
               })}
             </ul>
           </Card>
-          <p className="mt-3 text-[13.5px] text-muted">La quantité attendue n'est pas affichée exprès : on compte mieux sans la connaître.</p>
+          <p className="mt-3 text-[14px] text-muted">La quantité attendue n'est pas affichée exprès : on compte mieux sans la connaître.</p>
         </PageForm>
       )}
     </div>

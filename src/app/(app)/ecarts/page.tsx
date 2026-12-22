@@ -23,10 +23,10 @@ export default async function GapsPage({ searchParams }: PageProps<"/ecarts">) {
     <div className="animate-rise">
       <PageHeader title="Écarts de stock" description="Ce que les comptages ont trouvé en moins, ou en plus, par rapport à ce que le logiciel attendait."
         actions={
-          <div className="flex h-11 items-center rounded-lg border border-line bg-surface">
-            <Link href={`/ecarts?m=${ym(prev)}`} className="grid h-full w-12 place-items-center text-[18px] text-muted hover:text-ink" aria-label="Mois précédent">‹</Link>
-            <span className="px-1 text-[14px]">{monthLabel(month)}</span>
-            {isoDate(next) <= isoDate(now) ? <Link href={`/ecarts?m=${ym(next)}`} className="grid h-full w-12 place-items-center text-[18px] text-muted hover:text-ink" aria-label="Mois suivant">›</Link> : <span className="w-12" />}
+          <div className="flex h-12 items-center overflow-hidden rounded-full bg-surface shadow-card">
+            <Link href={`/ecarts?m=${ym(prev)}`} className="grid h-full w-12 place-items-center text-[20px] text-accent-ink hover:bg-fill active:bg-fill" aria-label="Mois précédent">‹</Link>
+            <span className="px-1 text-[15px]">{monthLabel(month)}</span>
+            {isoDate(next) <= isoDate(now) ? <Link href={`/ecarts?m=${ym(next)}`} className="grid h-full w-12 place-items-center text-[20px] text-accent-ink hover:bg-fill active:bg-fill" aria-label="Mois suivant">›</Link> : <span className="w-12" />}
           </div>} />
 
       <Card className="mb-5 grid grid-cols-2 gap-5 px-6 py-5 sm:grid-cols-4">
@@ -49,13 +49,13 @@ export default async function GapsPage({ searchParams }: PageProps<"/ecarts">) {
                     <div className="flex flex-wrap items-center gap-2 text-[16px] font-medium">{x.name}
                       {x.monthsShort >= 2 && <Badge tone="bad">{x.monthsShort}e mois de suite</Badge>}
                     </div>
-                    <div className="num text-[13.5px] text-muted">
+                    <div className="num text-[14px] text-muted">
                       {x.gapQty < 0 ? "Il manque" : "En trop :"} {q(x.gapQty, x.unit)}
                       {x.usedQty > 0 && <> · utilisé d'après les ventes : {q(x.usedQty, x.unit)}</>}
                       {x.lossValue > 0 && <> · pertes déclarées : {mad(x.lossValue)}</>}
                     </div>
                   </div>
-                  {x.gapPct !== null && x.gapQty < 0 && <span className={cn("num text-[14px]", Math.abs(x.gapPct) >= 5 ? "font-semibold text-bad" : "text-muted")}>{pct(Math.abs(x.gapPct), 0)} en plus des ventes</span>}
+                  {x.gapPct !== null && x.gapQty < 0 && <span className={cn("num text-[15px]", Math.abs(x.gapPct) >= 5 ? "font-semibold text-bad" : "text-muted")}>{pct(Math.abs(x.gapPct), 0)} en plus des ventes</span>}
                   <span className={cn("num w-28 text-right text-[17px] font-semibold", x.gapValue < 0 ? "text-bad" : "text-ok")}>{mad(x.gapValue, { sign: true })}</span>
                 </Link>
               </li>
@@ -63,7 +63,7 @@ export default async function GapsPage({ searchParams }: PageProps<"/ecarts">) {
           </ul>
         )}
       </Card>
-      <p className="mt-4 max-w-3xl text-[14px] leading-6 text-muted">
+      <p className="mt-4 max-w-3xl text-[15px] leading-6 text-muted">
         Un manque vient d'une recette trop juste (on met plus de café que prévu), d'une perte non déclarée, d'une vente non saisie, ou d'un vol.
         « En trop » vient souvent d'une livraison non saisie. Valeurs au prix d'achat moyen.
       </p>

@@ -54,11 +54,11 @@ export function PanelBody({ action, submit, hidden, children, onClose, onSuccess
   }, [state, onSuccess]);
   const failed = state && !state.ok ? state : null;
   return (
-    <form onSubmit={keepOnError(formAction)} className="space-y-5" noValidate>
+    <form onSubmit={keepOnError(formAction)} className="space-y-4" noValidate>
       {hidden && Object.entries(hidden).map(([k, val]) => <input key={k} type="hidden" name={k} value={val} />)}
       {children({ err: failed?.errors ?? {}, v: failed?.values ?? {} })}
-      {failed && <p role="alert" className="rounded-lg bg-bad-soft px-3.5 py-2.5 text-[14px] text-bad">{failed.message}</p>}
-      <div className="flex justify-end gap-2 border-t border-line pt-5">
+      {failed && <p role="alert" className="rounded-[10px] bg-bad-soft px-4 py-3 text-[15px] text-bad">{failed.message}</p>}
+      <div className="flex justify-end gap-2 pt-2">
         <Button type="button" onClick={onClose}>Annuler</Button>
         <Button type="submit" variant="primary" disabled={pending}>{pending ? "Enregistrement…" : submit}</Button>
       </div>

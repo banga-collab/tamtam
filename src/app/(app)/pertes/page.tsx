@@ -31,10 +31,10 @@ export default async function LossesPage({ searchParams }: PageProps<"/pertes">)
     <div className="animate-rise">
       <PageHeader title="Pertes" description="Ce qui a été jeté, cassé ou perdu, et ce que cela a coûté."
         actions={<>
-          <div className="flex h-11 items-center rounded-lg border border-line bg-surface">
-            <Link href={`/pertes?m=${ym(prev)}`} className="grid h-full w-10 place-items-center text-muted hover:text-ink" aria-label="Mois précédent">‹</Link>
-            <span className="px-1 text-[14px]">{monthLabel(month)}</span>
-            {isoDate(next) <= isoDate(now) ? <Link href={`/pertes?m=${ym(next)}`} className="grid h-full w-10 place-items-center text-muted hover:text-ink" aria-label="Mois suivant">›</Link> : <span className="w-10" />}
+          <div className="flex h-12 items-center overflow-hidden rounded-full bg-surface shadow-card">
+            <Link href={`/pertes?m=${ym(prev)}`} className="grid h-full w-12 place-items-center text-[20px] text-accent-ink hover:bg-fill active:bg-fill" aria-label="Mois précédent">‹</Link>
+            <span className="px-1 text-[15px]">{monthLabel(month)}</span>
+            {isoDate(next) <= isoDate(now) ? <Link href={`/pertes?m=${ym(next)}`} className="grid h-full w-12 place-items-center text-[20px] text-accent-ink hover:bg-fill active:bg-fill" aria-label="Mois suivant">›</Link> : <span className="w-10" />}
           </div>
           <AddLoss products={prods} />
         </>} />
@@ -49,20 +49,20 @@ export default async function LossesPage({ searchParams }: PageProps<"/pertes">)
           <ul>
             {r.rows.map((w) => (
               <li key={w.id} className="flex items-center gap-4 border-b border-line/70 px-5 py-3 last:border-0">
-                <span className="num w-16 shrink-0 text-[14px] text-muted">{dateShort(new Date(w.occurred_at!))}</span>
+                <span className="num w-16 shrink-0 text-[15px] text-muted">{dateShort(new Date(w.occurred_at!))}</span>
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2"><Link href={`/produits/${w.product_id}`} className="inline-flex min-h-10 items-center text-[15px] font-medium hover:underline">{w.name}</Link><Badge tone="bad">{WASTE_REASON[w.reason!] ?? w.reason}</Badge></div>
-                  {(w.notes || w.by_name) && <div className="truncate text-[13.5px] text-muted">{[w.notes, w.by_name].filter(Boolean).join(" · ")}</div>}
+                  <div className="flex flex-wrap items-center gap-2"><Link href={`/produits/${w.product_id}`} className="inline-flex min-h-11 items-center text-[16px] font-medium hover:underline">{w.name}</Link><Badge tone="bad">{WASTE_REASON[w.reason!] ?? w.reason}</Badge></div>
+                  {(w.notes || w.by_name) && <div className="truncate text-[14px] text-muted">{[w.notes, w.by_name].filter(Boolean).join(" · ")}</div>}
                 </div>
                 <div className="text-right">
-                  <div className="num text-[15px] font-semibold">{qty(Number(w.quantity), w.unit!)}</div>
+                  <div className="num text-[16px] font-semibold">{qty(Number(w.quantity), w.unit!)}</div>
                   <div className="num text-[13px] text-bad">{mad(Number(w.estimated_loss), { decimals: true })}</div>
                 </div>
               </li>
             ))}
           </ul>
         )}
-        <p className="border-t border-line px-5 py-3 text-[13.5px] text-muted">Pour annuler une perte saisie par erreur, ouvrez l'Historique et utilisez « Annuler » sur la ligne.</p>
+        <p className="border-t border-line px-5 py-3 text-[14px] text-muted">Pour annuler une perte saisie par erreur, ouvrez l'Historique et utilisez « Annuler » sur la ligne.</p>
       </Card>
     </div>
   );

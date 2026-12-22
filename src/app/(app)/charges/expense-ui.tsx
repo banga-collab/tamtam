@@ -54,7 +54,7 @@ export function AddExpense({ categories, defaultDate }: { categories: { id: stri
           <Field group label="Type" hint="Une charge mensuelle est répartie sur tous les jours du mois dans le résultat quotidien.">
             <div className="grid grid-cols-3 gap-1.5">
               {[["ONE_OFF", "Ponctuelle"], ["DAILY", "Quotidienne"], ["MONTHLY", "Mensuelle"]].map(([v, l], i) => (
-                <label key={v} className="flex h-11 cursor-pointer items-center justify-center rounded-md border border-line text-[14px] has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:checked]:text-accent-ink">
+                <label key={v} className="flex h-11 cursor-pointer items-center justify-center rounded-[10px] border border-line text-[15px] has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:checked]:text-accent-ink">
                   <input type="radio" name="frequency" value={v} defaultChecked={i === 0} className="sr-only" />
                   {l}
                 </label>
@@ -69,7 +69,7 @@ export function AddExpense({ categories, defaultDate }: { categories: { id: stri
               <option value="CHEQUE">Chèque</option>
             </select>
           </Field>
-          {state && !state.ok && <p className="rounded-md bg-bad-soft px-3 py-2 text-[14px] text-bad">{state.message}</p>}
+          {state && !state.ok && <p className="rounded-[10px] bg-bad-soft px-3 py-2 text-[15px] text-bad">{state.message}</p>}
           <div className="flex justify-end gap-2 border-t border-line pt-4">
             <Button type="button" onClick={() => setOpen(false)}>Annuler</Button>
             <Button type="submit" variant="primary" disabled={pending}>{pending ? "Enregistrement…" : "Enregistrer la charge"}</Button>
@@ -96,7 +96,7 @@ export function DeleteExpense({ id, label }: { id: string; label: string }) {
             setToast(r?.message ?? null);
           });
         }}
-        className="grid size-11 place-items-center rounded-lg text-faint transition hover:bg-bad-soft hover:text-bad disabled:opacity-40"
+        className="grid size-11 place-items-center rounded-xl text-faint transition hover:bg-bad-soft hover:text-bad disabled:opacity-40"
         aria-label={`Supprimer ${label}`}
       >
         <Trash2 className="size-4" />

@@ -12,7 +12,7 @@ export interface FinancePoint {
   result: number;
 }
 
-const SALES = "#0f7b5f";
+const SALES = "#f9622e";
 const COSTS = "#c3c8d0";
 const fmt = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
 const tick = { fontSize: 13, fill: "#6b717d", fontFamily: "var(--font-display)" };
@@ -26,7 +26,7 @@ export function FinanceChart({ data }: { data: FinancePoint[] }) {
   }));
   return (
     <div>
-      <div className="mb-4 flex gap-5 text-[14px] text-ink-2">
+      <div className="mb-4 flex gap-5 text-[15px] text-ink-2">
         <span className="flex items-center gap-2"><span className="size-3 rounded-sm" style={{ background: SALES }} />Ventes</span>
         <span className="flex items-center gap-2"><span className="size-3 rounded-sm" style={{ background: COSTS }} />Dépenses</span>
       </div>
@@ -48,7 +48,7 @@ export function FinanceChart({ data }: { data: FinancePoint[] }) {
                   </div>
                 );
                 return (
-                  <div className="min-w-[230px] rounded-xl border border-line bg-surface px-4 py-3 text-[14px] shadow-pop">
+                  <div className="min-w-[230px] rounded-xl border border-line bg-surface px-4 py-3 text-[15px] shadow-pop">
                     <div className="mb-2 font-medium first-letter:uppercase">
                       {new Date(`${p.day}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}
                     </div>

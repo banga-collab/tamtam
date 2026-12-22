@@ -63,10 +63,10 @@ export default async function SalairesPage({ searchParams }: PageProps<"/salaire
         description="Masse salariale, avances et paiements du personnel."
         actions={
           <>
-            <div className="flex h-11 items-center rounded-lg border border-line bg-surface">
-              <Link href={`/salaires?m=${ym(prev)}`} className="grid h-full w-11 place-items-center text-muted hover:text-ink" aria-label="Mois précédent"><ChevronLeft className="size-4" /></Link>
-              <span className="min-w-[150px] text-center text-[15px] font-medium">{monthLabel(month)}</span>
-              <Link href={`/salaires?m=${ym(next)}`} className="grid h-full w-11 place-items-center text-muted hover:text-ink" aria-label="Mois suivant"><ChevronRight className="size-4" /></Link>
+            <div className="flex h-12 items-center overflow-hidden rounded-full bg-surface shadow-card">
+              <Link href={`/salaires?m=${ym(prev)}`} className="grid h-full w-12 place-items-center text-[20px] text-accent-ink hover:bg-fill active:bg-fill" aria-label="Mois précédent"><ChevronLeft className="size-4" /></Link>
+              <span className="min-w-[150px] text-center text-[16px] font-medium">{monthLabel(month)}</span>
+              <Link href={`/salaires?m=${ym(next)}`} className="grid h-full w-12 place-items-center text-[20px] text-accent-ink hover:bg-fill active:bg-fill" aria-label="Mois suivant"><ChevronRight className="size-4" /></Link>
             </div>
             <AddEmployee today={today} />
             <AddAdvance staff={staff.map((s) => ({ id: s.id, name: s.fullName }))} today={today} />
@@ -81,7 +81,7 @@ export default async function SalairesPage({ searchParams }: PageProps<"/salaire
           { label: "Avances en cours", value: mad(advTotal), sub: `${openAdv.length} non encore déduites` },
         ].map((k) => (
           <Card key={k.label} className="px-5 py-4">
-            <div className="text-[13.5px] text-muted">{k.label}</div>
+            <div className="text-[14px] text-muted">{k.label}</div>
             <div className={cn("num mt-1.5 whitespace-nowrap text-[26px] font-semibold tracking-[-0.02em]", k.tone === "warn" && "text-warn", k.tone === "ok" && "text-ok")}>{k.value}</div>
             <div className="mt-0.5 text-[13px] text-faint">{k.sub}</div>
           </Card>
@@ -112,7 +112,7 @@ export default async function SalairesPage({ searchParams }: PageProps<"/salaire
                           {e.contractType !== "CDI" && <Badge>{CONTRACT[e.contractType]}</Badge>}
                           {e.isDeclared && <Badge tone="accent">CNSS</Badge>}
                         </div>
-                        <div className="text-[13.5px] text-muted">
+                        <div className="text-[14px] text-muted">
                           {e.position} · {e.payType === "DAILY" ? `${mad(Number(e.baseSalary))} par jour × ${worked} jours` : `${mad(Number(e.baseSalary))} par mois`}
                           {legal > 0 && ` · CNSS, AMO, IR : −${mad(legal)}`}
                         </div>
@@ -149,11 +149,11 @@ export default async function SalairesPage({ searchParams }: PageProps<"/salaire
               {monthAdv.map((a) => (
                 <li key={a.id} className="flex items-center justify-between border-b border-line/70 px-5 py-2.5 last:border-0">
                   <div>
-                    <div className="text-[15px] font-medium">{nameOf(a.employeeId)}</div>
+                    <div className="text-[16px] font-medium">{nameOf(a.employeeId)}</div>
                     <div className="text-[13px] text-muted">{dateShort(a.advanceDate)}{a.notes ? ` · ${a.notes}` : ""}</div>
                   </div>
                   <div className="text-right">
-                    <div className="num text-[15px]">{mad(Number(a.amount))}</div>
+                    <div className="num text-[16px]">{mad(Number(a.amount))}</div>
                     <div className="text-[12.5px]">{a.settledInPaymentId ? <span className="text-ok">déduite</span> : <span className="text-warn">en cours</span>}</div>
                   </div>
                   {!a.settledInPaymentId && <ActionButton action={deleteAdvance.bind(null, a.id)} label="Supprimer" confirm="Supprimer ?" variant="ghost" />}

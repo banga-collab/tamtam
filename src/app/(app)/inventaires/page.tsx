@@ -36,7 +36,7 @@ export default async function CountsPage() {
                       Inventaire du {dateShort(new Date(c.created_at!))}
                       <Badge tone={c.status === "APPROVED" ? "ok" : "accent"}>{c.status === "APPROVED" ? "Validé" : "En cours"}</Badge>
                     </div>
-                    <div className="text-[13.5px] text-muted">{c.category ?? "Tout le stock"}{c.place ? ` · ${c.place} seulement` : ""} · {c.counted} produits comptés sur {c.lines}{c.by_name ? ` · ${c.by_name}` : ""}</div>
+                    <div className="text-[14px] text-muted">{c.category ?? "Tout le stock"}{c.place ? ` · ${c.place} seulement` : ""} · {c.counted} produits comptés sur {c.lines}{c.by_name ? ` · ${c.by_name}` : ""}</div>
                   </div>
                   <ChevronRight className="size-4 text-faint" />
                 </Link>

@@ -51,7 +51,7 @@ export default async function MouvementsPage({ searchParams }: PageProps<"/mouve
 
       <div className="mb-4 flex gap-1 overflow-x-auto">
         {KINDS.map((k) => (
-          <Link key={k.key} href={href({ kind: k.key, page: "" })} className={cn("h-10 whitespace-nowrap rounded-lg px-3.5 text-[14px] leading-10", kind === k.key ? "bg-ink text-canvas" : "text-ink-2 hover:bg-subtle")}>
+          <Link key={k.key} href={href({ kind: k.key, page: "" })} className={cn("h-11 whitespace-nowrap rounded-full px-4 text-[16px] leading-[44px]", kind === k.key ? "bg-accent-soft font-semibold text-accent-ink" : "text-ink-2 hover:bg-subtle")}>
             {k.label}
           </Link>
         ))}
@@ -63,24 +63,24 @@ export default async function MouvementsPage({ searchParams }: PageProps<"/mouve
         <div className="space-y-5">
           {[...groups].map(([day, items]) => (
             <Card key={day} className="overflow-hidden">
-              <h2 className="border-b border-line bg-subtle/60 px-5 py-2.5 text-[14px] font-medium first-letter:uppercase">{day}</h2>
+              <h2 className="border-b border-line bg-subtle/60 px-5 py-2.5 text-[15px] font-medium first-letter:uppercase">{day}</h2>
               <ul>
                 {items.map((m) => {
                   const meta = MOVEMENT_LABEL[m.type] ?? { label: m.type, tone: "neutral" as const };
                   return (
                     <li key={m.id} className="flex items-center gap-4 border-b border-line/70 px-5 py-3 last:border-0">
-                      <span className="num w-12 shrink-0 text-[14px] text-muted">{timeShort(m.at)}</span>
+                      <span className="num w-12 shrink-0 text-[15px] text-muted">{timeShort(m.at)}</span>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <Link href={`/produits/${m.productId}`} className="truncate text-[15px] font-medium hover:underline">{m.product}</Link>
+                          <Link href={`/produits/${m.productId}`} className="truncate text-[16px] font-medium hover:underline">{m.product}</Link>
                           <Badge tone={meta.tone}>{meta.label}</Badge>{m.cancelled && <Badge tone="warn">Annulé</Badge>}
                         </div>
                         {(m.notes || m.reference || m.user || m.place) && (
-                          <div className="truncate font-sans text-[13.5px] text-muted">{[m.place, m.notes || m.reference, m.user].filter(Boolean).join(" · ")}</div>
+                          <div className="truncate font-sans text-[14px] text-muted">{[m.place, m.notes || m.reference, m.user].filter(Boolean).join(" · ")}</div>
                         )}
                       </div>
                       <div className="shrink-0 text-right">
-                        <div className={cn("num text-[15px] font-semibold", m.quantity > 0 ? "text-ok" : "text-ink")}>{m.quantity > 0 ? "+" : "−"}{qty(Math.abs(m.quantity), m.unit)}</div>
+                        <div className={cn("num text-[16px] font-semibold", m.quantity > 0 ? "text-ok" : "text-ink")}>{m.quantity > 0 ? "+" : "−"}{qty(Math.abs(m.quantity), m.unit)}</div>
                         <div className="num text-[13px] text-muted">{mad(Math.abs(m.totalCost))}</div>
                       </div>
                       {m.cancellable && <ActionButton action={undoMovement.bind(null, m.id)} label="Annuler" confirm="Annuler ?" variant="ghost" size="md" />}
@@ -95,7 +95,7 @@ export default async function MouvementsPage({ searchParams }: PageProps<"/mouve
 
       {pages > 1 && (
         <div className="mt-6 flex items-center justify-between">
-          <span className="text-[14px] text-muted">Page {page} sur {pages} · {total} mouvements</span>
+          <span className="text-[15px] text-muted">Page {page} sur {pages} · {total} mouvements</span>
           <div className="flex gap-2">
             {page > 1 && <LinkButton href={href({ page: String(page - 1) })}>Précédent</LinkButton>}
             {page < pages && <LinkButton href={href({ page: String(page + 1) })}>Suivant</LinkButton>}

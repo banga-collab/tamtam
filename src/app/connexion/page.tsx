@@ -16,7 +16,7 @@ export default async function LoginPage() {
         <div className="mb-6 flex items-center gap-3">
           <div className="grid size-10 place-items-center rounded-lg bg-accent text-[18px] font-semibold text-white">{(org?.productName ?? "R").slice(0, 1)}</div>
           <div>
-            <h1 className="text-[20px] font-semibold">{org?.productName ?? "RestaurantOS"}</h1>
+            <h1 className="text-[20px] font-semibold">{org?.productName ?? "Tamtam OS"}</h1>
             <p className="text-[14px] text-muted">{org?.settings.setupPending === true ? "Mise en service" : "Connectez-vous pour continuer"}</p>
           </div>
         </div>

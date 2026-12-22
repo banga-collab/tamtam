@@ -59,7 +59,7 @@ function EmployeeFields({ err, v, d }: { err: Record<string, string>; v: Record<
           <input name="hireDate" type="date" defaultValue={v.hireDate ?? d.hireDate} className={inputCls} />
         </Field>
       </div>
-      <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-line px-3.5 py-3 text-[14px]">
+      <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line px-3.5 py-3 text-[15px]">
         <input type="checkbox" name="isDeclared" defaultChecked={v.fullName !== undefined ? !!v.isDeclared : !!d.isDeclared} className="mt-1 size-4 accent-[#0f7b5f]" />
         <span>
           <span className="block font-medium text-ink">Déclaré à la CNSS</span>
@@ -149,7 +149,7 @@ export function PayButton({ employeeId, name, month, monthName, daily, days }: {
               <option value="CHEQUE">Chèque</option>
             </select>
           </Field>
-          <p className="text-[14px] text-muted">Le net est recalculé au moment du paiement : salaire + prime − retenue − CNSS, AMO, IR (si déclaré) − avances en cours.</p>
+          <p className="text-[15px] text-muted">Le net est recalculé au moment du paiement : salaire + prime − retenue − CNSS, AMO, IR (si déclaré) − avances en cours.</p>
         </>
       )}
     </PanelForm>

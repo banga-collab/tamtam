@@ -91,10 +91,10 @@ export default async function ChargesPage({ searchParams }: PageProps<"/charges"
         description="Toutes les dépenses hors achats de marchandises et hors salaires."
         actions={
           <>
-            <div className="flex h-11 items-center rounded-lg border border-line bg-surface">
-              <Link href={href({ m: ym(prev) })} className="grid h-full w-11 place-items-center text-muted hover:text-ink" aria-label="Mois précédent"><ChevronLeft className="size-4" /></Link>
-              <span className="min-w-[150px] text-center text-[15px] font-medium">{monthLabel(month)}</span>
-              <Link href={href({ m: ym(next) })} className="grid h-full w-11 place-items-center text-muted hover:text-ink" aria-label="Mois suivant"><ChevronRight className="size-4" /></Link>
+            <div className="flex h-12 items-center overflow-hidden rounded-full bg-surface shadow-card">
+              <Link href={href({ m: ym(prev) })} className="grid h-full w-12 place-items-center text-[20px] text-accent-ink hover:bg-fill active:bg-fill" aria-label="Mois précédent"><ChevronLeft className="size-4" /></Link>
+              <span className="min-w-[150px] text-center text-[16px] font-medium">{monthLabel(month)}</span>
+              <Link href={href({ m: ym(next) })} className="grid h-full w-12 place-items-center text-[20px] text-accent-ink hover:bg-fill active:bg-fill" aria-label="Mois suivant"><ChevronRight className="size-4" /></Link>
             </div>
             <AddExpense categories={cats.map((c) => ({ id: c.id, name: c.name }))} defaultDate={isCurrent ? isoDate(today) : isoDate(month)} />
           </>
@@ -108,7 +108,7 @@ export default async function ChargesPage({ searchParams }: PageProps<"/charges"
           { label: "Charges variables", value: mad(total - fixed), sub: total ? `${pct(((total - fixed) / total) * 100, 0)} du total` : "—" },
         ].map((k) => (
           <Card key={k.label} className="px-5 py-4">
-            <div className="text-[13.5px] text-muted">{k.label}</div>
+            <div className="text-[14px] text-muted">{k.label}</div>
             <div className="num mt-1.5 text-[26px] font-semibold tracking-[-0.02em]">{k.value}</div>
             <div className="mt-0.5 text-[13px] text-faint">{k.sub}</div>
           </Card>
@@ -122,12 +122,12 @@ export default async function ChargesPage({ searchParams }: PageProps<"/charges"
               <input type="hidden" name="m" value={ym(month)} />
               {cat && <input type="hidden" name="cat" value={cat} />}
               <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-faint" />
-              <input name="q" defaultValue={q} placeholder="Rechercher un libellé…" className="h-11 w-64 rounded-lg border border-line pl-9 pr-3 text-[15px] outline-none focus:border-accent" />
+              <input name="q" defaultValue={q} placeholder="Rechercher un libellé…" className="h-11 w-64 rounded-full border border-transparent bg-fill pl-9 pr-3 text-[16px] outline-none focus:border-accent focus:bg-surface" />
             </form>
             <div className="flex flex-wrap gap-1">
-              <Link href={href({ cat: "" })} className={cn("h-9 rounded-lg px-3 text-[14px] leading-9", !cat ? "bg-ink text-white" : "text-ink-2 hover:bg-subtle")}>Toutes</Link>
+              <Link href={href({ cat: "" })} className={cn("h-11 rounded-full px-4 text-[16px] leading-[44px]", !cat ? "bg-accent-soft font-semibold text-accent-ink" : "text-ink-2 hover:bg-subtle")}>Toutes</Link>
               {byCat.slice(0, 6).map((c) => (
-                <Link key={c.id} href={href({ cat: c.id })} className={cn("h-9 rounded-lg px-3 text-[14px] leading-9", cat === c.id ? "bg-ink text-white" : "text-ink-2 hover:bg-subtle")}>{c.name}</Link>
+                <Link key={c.id} href={href({ cat: c.id })} className={cn("h-11 rounded-full px-4 text-[16px] leading-[44px]", cat === c.id ? "bg-accent-soft font-semibold text-accent-ink" : "text-ink-2 hover:bg-subtle")}>{c.name}</Link>
               ))}
             </div>
           </div>
@@ -180,7 +180,7 @@ export default async function ChargesPage({ searchParams }: PageProps<"/charges"
               <ul className="space-y-3 px-5 pb-5">
                 {byCat.map((c) => (
                   <li key={c.id}>
-                    <div className="flex justify-between text-[15px]">
+                    <div className="flex justify-between text-[16px]">
                       <span>{c.name}</span>
                       <span className="num text-ink-2">{mad(c.total)}</span>
                     </div>
@@ -202,7 +202,7 @@ export default async function ChargesPage({ searchParams }: PageProps<"/charges"
                 {templates.map((t) => (
                   <li key={t.id} className="flex items-center justify-between gap-2 border-b border-line/70 px-5 py-2.5 last:border-0">
                     <div className="min-w-0">
-                      <div className="truncate text-[15px] font-medium">{t.label}</div>
+                      <div className="truncate text-[16px] font-medium">{t.label}</div>
                       <div className="num text-[13px] text-muted">{mad(Number(t.amount))} · le {t.dayOfMonth ?? 1} du mois</div>
                     </div>
                     <ActionButton action={stopRecurring.bind(null, t.id)} label="Arrêter" confirm="Arrêter ?" variant="ghost" />
@@ -226,15 +226,15 @@ export default async function ChargesPage({ searchParams }: PageProps<"/charges"
                 <details className="group">
                   <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-5 py-2 [&::-webkit-details-marker]:hidden">
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-[15px] font-medium">{g.name}</div>
+                      <div className="truncate text-[16px] font-medium">{g.name}</div>
                       <div className="text-[13px] text-muted">{g.rows.length} intervention{g.rows.length > 1 ? "s" : ""} · dernière le {dateShort(g.rows[0].date)}</div>
                     </div>
-                    <span className="num text-[15px] font-semibold">{mad(g.total, { decimals: true })}</span>
+                    <span className="num text-[16px] font-semibold">{mad(g.total, { decimals: true })}</span>
                     <ChevronRight className="size-4 shrink-0 text-muted transition-transform group-open:rotate-90" />
                   </summary>
                   <ul className="bg-subtle/50 px-5 py-2">
                     {g.rows.map((r) => (
-                      <li key={r.id} className="flex justify-between gap-3 py-1.5 text-[14px]">
+                      <li key={r.id} className="flex justify-between gap-3 py-1.5 text-[15px]">
                         <span className="min-w-0"><span className="num text-muted">{dateShort(r.date)}</span> · {r.label}</span>
                         <span className="num shrink-0">{mad(Number(r.amount), { decimals: true })}</span>
                       </li>

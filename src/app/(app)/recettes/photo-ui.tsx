@@ -47,21 +47,21 @@ export function DishPhoto({ recipeId, src, description }: { recipeId: string; sr
       <div className="min-w-0 flex-1 space-y-3">
         <div>
           <p className="text-[16px] font-semibold">Photo et description sur la tablette</p>
-          <p className="text-[14px] text-muted">{description ? `« ${description} »` : "Pas encore de description : ajoutez-la avec « Modifier »."}</p>
+          <p className="text-[15px] text-muted">{description ? `« ${description} »` : "Pas encore de description : ajoutez-la avec « Modifier »."}</p>
         </div>
         <input ref={file} type="file" accept="image/*" className="hidden" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
         <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={pending} onClick={() => file.current?.click()} className="inline-flex h-12 items-center gap-2 rounded-xl bg-accent px-5 text-[15px] font-semibold text-white active:opacity-90 disabled:opacity-50">
+          <button type="button" disabled={pending} onClick={() => file.current?.click()} className="inline-flex h-12 items-center gap-2 rounded-xl bg-accent px-5 text-[16px] font-semibold text-white active:opacity-90 disabled:opacity-50">
             <Camera className="size-5" /> {pending ? "Envoi…" : preview ? "Changer la photo" : "Ajouter une photo"}
           </button>
           {preview && (
             <button type="button" disabled={pending} onClick={() => { if (confirm("Retirer la photo ?")) start(async () => { const r = await setMenuPhoto(recipeId, null); if (r?.ok) setPreview(null); setMsg(r ? { ok: r.ok, text: r.message } : null); }); }}
-              className="inline-flex h-12 items-center gap-2 rounded-xl border border-line px-4 text-[15px] text-muted active:bg-subtle disabled:opacity-50">
+              className="inline-flex h-12 items-center gap-2 rounded-xl border border-line px-4 text-[16px] text-muted active:bg-subtle disabled:opacity-50">
               <Trash2 className="size-4" /> Retirer
             </button>
           )}
         </div>
-        {msg && <p role="status" className={msg.ok ? "text-[14px] text-ok" : "text-[14px] text-bad"}>{msg.text}</p>}
+        {msg && <p role="status" className={msg.ok ? "text-[15px] text-ok" : "text-[15px] text-bad"}>{msg.text}</p>}
       </div>
     </Card>
   );

@@ -32,7 +32,7 @@ interface Place { id: string; name: string }
 const fold = (t: string) => t.toLowerCase().replace(/œ/g, "oe").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const num = (v: string) => Number(v.replace(/\s/g, "").replace(",", "."));
 const money = (v: number) => v.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const chip = (on: boolean) => cn("h-12 shrink-0 rounded-xl border px-4 text-[15px] font-medium", on ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 active:bg-subtle");
+const chip = (on: boolean) => cn("h-12 shrink-0 rounded-full border px-4 text-[16px] font-medium", on ? "border-accent/30 bg-accent-soft font-semibold text-accent-ink" : "border-line bg-surface text-ink-2 active:bg-subtle");
 const PAY = [["CASH", "Espèces"], ["CARD", "Carte"], ["TRANSFER", "Virement"], ["CHEQUE", "Chèque"]] as const;
 
 export function QuickPurchase({ products, suppliers, places }: { products: BuyProduct[]; suppliers: { id: string; name: string }[]; places: Place[] }) {
@@ -87,21 +87,21 @@ export function QuickPurchase({ products, suppliers, places }: { products: BuyPr
             return (
               <button type="button" key={p.id} onClick={() => add(p)} aria-pressed={on}
                 className={cn("flex min-h-[76px] flex-col justify-center rounded-xl border px-3.5 py-2.5 text-left", on ? "border-accent bg-accent-soft" : "border-line bg-surface active:bg-subtle")}>
-                <span className="text-[15.5px] font-medium leading-5">{p.name}</span>
+                <span className="text-[16px] font-medium leading-5">{p.name}</span>
                 <span className="num text-[13px] text-muted">{p.usual > 0 ? `≈ ${money(p.usual)} MAD / ${p.unit === "pièces" ? "pièce" : p.unit}` : p.unit}</span>
               </button>
             );
           })}
-          {shown.length === 0 && <p className="col-span-full py-6 text-center text-[15px] text-muted">Aucun produit trouvé.</p>}
+          {shown.length === 0 && <p className="col-span-full py-6 text-center text-[16px] text-muted">Aucun produit trouvé.</p>}
         </div>
       </div>
 
       <form action={action} className="lg:sticky lg:top-24 lg:self-start">
         <input type="hidden" name="payload" value={payload} />
         <Card className="overflow-hidden">
-          <h2 className="border-b border-line bg-subtle/60 px-5 py-3 text-[15px] font-semibold">Achat{lines.length ? ` · ${lines.length} produit${lines.length > 1 ? "s" : ""}` : ""}</h2>
+          <h2 className="border-b border-line bg-subtle/60 px-5 py-3 text-[16px] font-semibold">Achat{lines.length ? ` · ${lines.length} produit${lines.length > 1 ? "s" : ""}` : ""}</h2>
           {lines.length === 0 ? (
-            <p className="px-5 py-8 text-center text-[15px] text-muted">Touchez les produits que vous venez d'acheter.</p>
+            <p className="px-5 py-8 text-center text-[16px] text-muted">Touchez les produits que vous venez d'acheter.</p>
           ) : (
             <ul>
               {lines.map((l) => {
@@ -109,42 +109,42 @@ export function QuickPurchase({ products, suppliers, places }: { products: BuyPr
                 return (
                   <li key={l.id} className="border-b border-line/70 px-4 py-3 last:border-0">
                     <div className="mb-2 flex items-center justify-between gap-2">
-                      <span className="text-[15.5px] font-medium">{p.name}</span>
-                      <button type="button" aria-label={`Retirer ${p.name}`} onClick={() => setLines((ls) => ls.filter((x) => x.id !== l.id))} className="grid size-10 place-items-center rounded-lg text-muted active:bg-subtle"><X className="size-5" /></button>
+                      <span className="text-[16px] font-medium">{p.name}</span>
+                      <button type="button" aria-label={`Retirer ${p.name}`} onClick={() => setLines((ls) => ls.filter((x) => x.id !== l.id))} className="grid size-11 place-items-center rounded-full text-muted active:bg-fill"><X className="size-5" /></button>
                     </div>
                     <div className="flex items-center gap-2">
                       <button type="button" aria-label="Moins" onClick={() => step(l, -1)} className="grid size-12 shrink-0 place-items-center rounded-xl border border-line active:bg-subtle"><Minus className="size-5" /></button>
                       <input value={l.qty} onChange={(e) => patch(l.id, { qty: e.target.value })} inputMode="decimal" placeholder="0" aria-label={`Quantité de ${p.name} (${p.unit})`} className={cn(inputCls, "num h-12 min-w-0 text-center text-[18px]")} />
                       <button type="button" aria-label="Plus" onClick={() => step(l, 1)} className="grid size-12 shrink-0 place-items-center rounded-xl border border-line active:bg-subtle"><Plus className="size-5" /></button>
-                      <span className="w-12 shrink-0 text-[14px] text-muted">{p.unit}</span>
+                      <span className="w-12 shrink-0 text-[15px] text-muted">{p.unit}</span>
                     </div>
                     <label className="mt-2 flex items-center gap-2">
-                      <span className="w-24 shrink-0 text-[14px] text-muted">Prix payé</span>
+                      <span className="w-24 shrink-0 text-[15px] text-muted">Prix payé</span>
                       <input value={l.total} onChange={(e) => patch(l.id, { total: e.target.value })} inputMode="decimal"
                         placeholder={p.usual > 0 && num(l.qty) > 0 ? `≈ ${money(p.usual * num(l.qty))}` : "0,00"} aria-label={`Prix payé pour ${p.name}`} className={cn(inputCls, "num h-12 min-w-0 text-right text-[18px]")} />
-                      <span className="w-12 shrink-0 text-[14px] text-muted">MAD</span>
+                      <span className="w-12 shrink-0 text-[15px] text-muted">MAD</span>
                     </label>
                     {places.length > 1 && (
                       <div className="mt-2">
                         <button type="button" aria-expanded={l.open} onClick={() => patch(l.id, { open: !l.open })}
-                          className={cn("flex h-11 w-full items-center justify-center gap-2 rounded-xl border text-[14.5px] font-medium", l.open ? "border-accent bg-accent-soft text-accent-ink" : "border-line text-ink-2 active:bg-subtle")}>
+                          className={cn("flex h-11 w-full items-center justify-center gap-2 rounded-xl border text-[15px] font-medium", l.open ? "border-accent bg-accent-soft text-accent-ink" : "border-line text-ink-2 active:bg-subtle")}>
                           <Split className="size-4" /> {l.open ? "Ne pas répartir" : "Répartir entre les lieux"}
                         </button>
                         {l.open && (
                           <div className="mt-2 space-y-1.5 rounded-xl bg-subtle/70 p-2.5">
                             {places.filter((pl) => pl.id !== p.main).map((pl) => (
                               <label key={pl.id} className="flex items-center gap-2">
-                                <span className="min-w-0 flex-1 truncate text-[14.5px]">{pl.name}</span>
+                                <span className="min-w-0 flex-1 truncate text-[15px]">{pl.name}</span>
                                 <input value={l.parts[pl.id] ?? ""} onChange={(e) => patch(l.id, { parts: { ...l.parts, [pl.id]: e.target.value } })} inputMode="decimal" placeholder="0" aria-label={`${p.name} pour ${pl.name} (${p.unit})`} className={cn(inputCls, "num h-11 w-24 text-right text-[16px]")} />
-                                <span className="w-12 shrink-0 text-[14px] text-muted">{p.unit}</span>
+                                <span className="w-12 shrink-0 text-[15px] text-muted">{p.unit}</span>
                               </label>
                             ))}
                             <label className="flex items-center gap-2">
-                              <span className="min-w-0 flex-1 text-[14.5px]">Consommé tout de suite</span>
+                              <span className="min-w-0 flex-1 text-[15px]">Consommé tout de suite</span>
                               <input value={l.direct} onChange={(e) => patch(l.id, { direct: e.target.value })} inputMode="decimal" placeholder="0" aria-label={`${p.name} consommé tout de suite (${p.unit})`} className={cn(inputCls, "num h-11 w-24 text-right text-[16px]")} />
-                              <span className="w-12 shrink-0 text-[14px] text-muted">{p.unit}</span>
+                              <span className="w-12 shrink-0 text-[15px] text-muted">{p.unit}</span>
                             </label>
-                            <p role="status" className={cn("flex items-center justify-between gap-2 border-t border-line pt-2 text-[14.5px]", left(l) < 0 || !Number.isFinite(left(l)) ? "font-medium text-bad" : "text-ink-2")}>
+                            <p role="status" className={cn("flex items-center justify-between gap-2 border-t border-line pt-2 text-[15px]", left(l) < 0 || !Number.isFinite(left(l)) ? "font-medium text-bad" : "text-ink-2")}>
                               {left(l) < 0 || !Number.isFinite(left(l))
                                 ? <span>Vous répartissez plus que la quantité achetée.</span>
                                 : <><span>Reste dans « {places.find((pl) => pl.id === p.main)?.name ?? "lieu principal"} »</span><b className="num">{String(left(l)).replace(".", ",")} {p.unit}</b></>}
@@ -155,7 +155,7 @@ export function QuickPurchase({ products, suppliers, places }: { products: BuyPr
                     )}
                     {p.datable && (
                       <label className="mt-2 flex items-center gap-2">
-                        <span className="w-24 shrink-0 text-[14px] text-muted">À utiliser avant</span>
+                        <span className="w-24 shrink-0 text-[15px] text-muted">À utiliser avant</span>
                         <input type="date" value={l.expiry} onChange={(e) => patch(l.id, { expiry: e.target.value })} aria-label={`Date limite de ${p.name}`} className={cn(inputCls, "h-12 min-w-0")} />
                       </label>
                     )}
@@ -166,10 +166,10 @@ export function QuickPurchase({ products, suppliers, places }: { products: BuyPr
           )}
           <div className="space-y-3 border-t border-line px-4 py-4">
             <div role="radiogroup" aria-label="Paiement" className="grid grid-cols-4 gap-1.5">
-              {PAY.map(([k, label]) => <button type="button" role="radio" aria-checked={pay === k} key={k} onClick={() => setPay(k)} className={cn(chip(pay === k), "px-1 text-[14px]")}>{label}</button>)}
+              {PAY.map(([k, label]) => <button type="button" role="radio" aria-checked={pay === k} key={k} onClick={() => setPay(k)} className={cn(chip(pay === k), "px-1 text-[15px]")}>{label}</button>)}
             </div>
-            <div className="flex items-baseline justify-between"><span className="text-[15px] text-muted">Total payé</span><span className="num text-[24px] font-semibold">{money(total)} MAD</span></div>
-            {state && !state.ok && <p role="alert" className="rounded-lg bg-bad-soft px-3.5 py-2.5 text-[14px] text-bad">{state.message}</p>}
+            <div className="flex items-baseline justify-between"><span className="text-[16px] text-muted">Total payé</span><span className="num text-[24px] font-semibold">{money(total)} MAD</span></div>
+            {state && !state.ok && <p role="alert" className="rounded-xl bg-bad-soft px-3.5 py-2.5 text-[15px] text-bad">{state.message}</p>}
             <Button type="submit" variant="primary" disabled={pending || lines.length === 0 || badSplit} className="h-14 w-full text-[17px]">{pending ? "Enregistrement…" : "Enregistrer l'achat"}</Button>
           </div>
         </Card>

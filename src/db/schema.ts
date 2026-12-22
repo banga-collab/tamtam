@@ -105,7 +105,7 @@ export const alertSeverity = pgEnum("alert_severity", ["INFO", "WARNING", "CRITI
 export const organizations = pgTable("organizations", {
   id: id(),
   name: text("name").notNull(),
-  productName: text("product_name").notNull().default("RestaurantOS"),
+  productName: text("product_name").notNull().default("Tamtam OS"),
   currency: text("currency").notNull().default("MAD"),
   locale: text("locale").notNull().default("fr-MA"),
   isDemo: boolean("is_demo").notNull().default(false),

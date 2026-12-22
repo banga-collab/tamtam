@@ -1,5 +1,5 @@
 import {
-  ArrowLeftRight, BarChart3, Calculator, ChefHat, ListChecks, Scale, TrendingUp, BookOpen, Boxes, ClipboardCheck, Coffee, LayoutDashboard, TabletSmartphone, type LucideIcon,
+  Crown, ArrowLeftRight, BarChart3, Calculator, ChefHat, ListChecks, Scale, TrendingUp, BookOpen, Boxes, ClipboardCheck, Coffee, LayoutDashboard, TabletSmartphone, type LucideIcon,
   Receipt, Settings, ShoppingBag, ShoppingCart, Trash2, Truck, UserCog, Users,
 } from "lucide-react";
 import type { ModuleKey } from "@/domain/permissions";
@@ -64,6 +64,7 @@ export const NAV: { section: string; folded?: boolean; items: NavItem[] }[] = [
     items: [
       { label: "Charges", href: "/charges", icon: Receipt, module: "finance" },
       { label: "Salaires", href: "/salaires", icon: Users, module: "payroll" },
+      { label: "Direction", href: "/direction", icon: Crown, module: "reports" },
       { label: "Rapports", href: "/rapports", icon: BarChart3, module: "reports" },
     ],
   },

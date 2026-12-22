@@ -28,19 +28,19 @@ export default async function PricesPage() {
                   <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl", up ? "bg-bad-soft text-bad" : "bg-ok-soft text-ok")}>{up ? <TrendingUp className="size-5" /> : <TrendingDown className="size-5" />}</span>
                   <div className="min-w-0 flex-1">
                     <h2 className="text-[17px] font-semibold">{c.name}</h2>
-                    <p className="num text-[14px] text-muted">{mad(c.oldCost * du.factor, { decimals: true })} → <b className="font-medium text-ink">{mad(c.newCost * du.factor, { decimals: true })}</b> par {per} · achat du {dateShort(c.at)}</p>
+                    <p className="num text-[15px] text-muted">{mad(c.oldCost * du.factor, { decimals: true })} → <b className="font-medium text-ink">{mad(c.newCost * du.factor, { decimals: true })}</b> par {per} · achat du {dateShort(c.at)}</p>
                   </div>
                   <span className={cn("num text-[20px] font-semibold", up ? "text-bad" : "text-ok")}>{up ? "+" : "−"}{pct(Math.abs(c.changePct), 0)}</span>
                 </div>
                 {c.dishes.length > 0 && (
                   <ul className="border-t border-line bg-subtle/40">
                     {c.dishes.slice(0, 6).map((d) => (
-                      <li key={d.name} className="flex items-center justify-between gap-3 border-b border-line/60 px-5 py-2 text-[14.5px] last:border-0">
+                      <li key={d.name} className="flex items-center justify-between gap-3 border-b border-line/60 px-5 py-2 text-[15px] last:border-0">
                         <span className="min-w-0 truncate">{d.name} <span className="num text-muted">· {up ? "+" : "−"}{mad(Math.abs(d.extraPerPortion), { decimals: true })} par portion</span></span>
                         <Badge tone={d.margin < 50 ? "bad" : d.margin < 65 ? "warn" : "ok"}>marge {pct(d.margin, 0)}</Badge>
                       </li>
                     ))}
-                    {c.dishes.length > 6 && <li className="px-5 py-2 text-[13.5px] text-muted">et {c.dishes.length - 6} autres plats</li>}
+                    {c.dishes.length > 6 && <li className="px-5 py-2 text-[14px] text-muted">et {c.dishes.length - 6} autres plats</li>}
                   </ul>
                 )}
               </Card>

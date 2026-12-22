@@ -1,18 +1,19 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
+const title = Plus_Jakarta_Sans({ variable: "--font-title", subsets: ["latin"] });
+const body = Plus_Jakarta_Sans({ variable: "--font-body", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "RestaurantOS", template: "%s · RestaurantOS" },
+  title: { default: "Tamtam OS", template: "%s · Tamtam OS" },
   description: "Stock, achats, recettes, charges et salaires pour restaurants et cafés.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="fr" className={`${inter.variable} h-full`}>
-      <body className="min-h-full font-sans text-[15px] leading-6">{children}</body>
+    <html lang="fr" className={`${title.variable} ${body.variable} h-full`}>
+      <body className="min-h-full font-sans text-[16px] leading-6">{children}</body>
     </html>
   );
 }

@@ -34,7 +34,7 @@ export default async function EquipmentPage() {
                   <Link href={`/produits/${p.id}`} className="flex items-center gap-4 px-5 py-3.5 hover:bg-subtle/50">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2 text-[16px] font-medium">{p.name}{p.status !== "ok" && <Badge tone={p.status === "out" ? "bad" : "accent"}>{p.status === "out" ? "Plus aucun" : "À racheter"}</Badge>}</div>
-                      <div className="num text-[13.5px] text-muted">30 derniers jours : {n(Number(l?.broken ?? 0))} cassés · {n(Number(l?.lost ?? 0))} perdus{l ? ` · ${mad(Number(l.cost))}` : ""}</div>
+                      <div className="num text-[14px] text-muted">30 derniers jours : {n(Number(l?.broken ?? 0))} cassés · {n(Number(l?.lost ?? 0))} perdus{l ? ` · ${mad(Number(l.cost))}` : ""}</div>
                     </div>
                     <div className="text-right">
                       <div className="num text-[17px] font-semibold">{n(p.quantity)}</div>

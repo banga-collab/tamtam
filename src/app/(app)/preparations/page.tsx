@@ -54,11 +54,11 @@ export default async function PreparationsPage() {
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <h2 className="text-[17px] font-semibold">{x.name}</h2>
-                        <p className="text-[13.5px] text-muted">{Number(x.avg_cost) > 0 ? `${mad(Number(x.avg_cost) * du.factor, { decimals: true })} par ${du.label === "pièces" ? "pièce" : du.label}` : "Pas encore préparée"}{x.shelf_life_days ? ` · se garde ${x.shelf_life_days} j` : ""}</p>
+                        <p className="text-[14px] text-muted">{Number(x.avg_cost) > 0 ? `${mad(Number(x.avg_cost) * du.factor, { decimals: true })} par ${du.label === "pièces" ? "pièce" : du.label}` : "Pas encore préparée"}{x.shelf_life_days ? ` · se garde ${x.shelf_life_days} j` : ""}</p>
                       </div>
                       <div className="text-right"><div className={`num text-[26px] font-semibold leading-none ${qty <= 0 ? "text-bad" : ""}`}>{n(qty)}</div><div className="text-[13px] text-muted">{du.label} en stock</div></div>
                     </div>
-                    {qty < 0 && <p className="rounded-lg bg-bad-soft px-3 py-2 text-[13.5px] text-bad">Stock négatif : des plats ont été vendus sans que la préparation soit enregistrée.</p>}
+                    {qty < 0 && <p className="rounded-xl bg-bad-soft px-3 py-2 text-[14px] text-bad">Stock négatif : des plats ont été vendus sans que la préparation soit enregistrée.</p>}
                     {lines.length === 0
                       ? <LinkButton href={`/recettes/${x.id}`}>Ajouter les ingrédients</LinkButton>
                       : <div className="flex items-center gap-2"><MakePrep recipeId={x.id!} name={x.name!} unit={du.label} factor={du.factor} batch={String(Number(x.output_quantity) / du.factor).replace(".", ",")} needs={lines} /><KeepPrep recipeId={x.id!} name={x.name!} edit /></div>}
@@ -69,11 +69,11 @@ export default async function PreparationsPage() {
           )}
           {loose.length > 0 && (
             <Card className="overflow-hidden">
-              <h2 className="border-b border-line bg-subtle/60 px-5 py-2.5 text-[14px] font-medium">Préparations faites à la minute (non suivies en stock)</h2>
+              <h2 className="border-b border-line bg-subtle/60 px-5 py-2.5 text-[15px] font-medium">Préparations faites à la minute (non suivies en stock)</h2>
               <ul>
                 {loose.map((x) => (
                   <li key={x.id} className="flex items-center justify-between gap-3 border-b border-line/70 px-5 py-2.5 last:border-0">
-                    <span className="text-[15.5px]">{x.name} <span className="text-[13.5px] text-muted">· les plats consomment directement ses ingrédients</span></span>
+                    <span className="text-[16px]">{x.name} <span className="text-[14px] text-muted">· les plats consomment directement ses ingrédients</span></span>
                     <KeepPrep recipeId={x.id!} name={x.name!} />
                   </li>
                 ))}
@@ -82,15 +82,15 @@ export default async function PreparationsPage() {
           )}
           {recent.rows.length > 0 && (
             <Card className="overflow-hidden">
-              <h2 className="border-b border-line bg-subtle/60 px-5 py-2.5 text-[14px] font-medium">Dernières préparations</h2>
+              <h2 className="border-b border-line bg-subtle/60 px-5 py-2.5 text-[15px] font-medium">Dernières préparations</h2>
               <ul>
                 {recent.rows.map((m) => {
                   const du = displayUnit(m.unit!);
                   return (
                     <li key={m.batch} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line/70 px-5 py-3 last:border-0">
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 text-[15.5px] font-medium">{n(Number(m.quantity) / du.factor)} {du.label} de {m.name}{yes(m.cancelled) && <Badge tone="warn">Annulée</Badge>}</div>
-                        <div className="text-[13.5px] text-muted">{dateShort(new Date(m.occurred_at!))} à {timeShort(new Date(m.occurred_at!))}{m.user_name ? ` · ${m.user_name}` : ""} · ingrédients : {mad(Number(m.total_cost))}</div>
+                        <div className="flex items-center gap-2 text-[16px] font-medium">{n(Number(m.quantity) / du.factor)} {du.label} de {m.name}{yes(m.cancelled) && <Badge tone="warn">Annulée</Badge>}</div>
+                        <div className="text-[14px] text-muted">{dateShort(new Date(m.occurred_at!))} à {timeShort(new Date(m.occurred_at!))}{m.user_name ? ` · ${m.user_name}` : ""} · ingrédients : {mad(Number(m.total_cost))}</div>
                       </div>
                       {!yes(m.cancelled) && m.batch && <ActionButton action={undoPreparation.bind(null, m.batch)} label="Annuler" confirm="Annuler cette préparation ?" variant="ghost" />}
                     </li>

@@ -38,10 +38,10 @@ export default async function SalesPage({ searchParams }: PageProps<"/ventes">) 
     <div className="animate-rise">
       <PageHeader title="Ventes" description={dateLong(from)}
         actions={<>
-          <div className="flex h-11 items-center rounded-lg border border-line bg-surface">
-            <Link href={`/ventes?d=${shift(-1)}`} className="grid h-full w-10 place-items-center text-muted hover:text-ink" aria-label="Jour précédent">‹</Link>
-            <span className="num px-1 text-[14px]">{day === today ? "Aujourd'hui" : day.split("-").reverse().join("/")}</span>
-            {day < today ? <Link href={`/ventes?d=${shift(1)}`} className="grid h-full w-10 place-items-center text-muted hover:text-ink" aria-label="Jour suivant">›</Link> : <span className="w-10" />}
+          <div className="flex h-12 items-center overflow-hidden rounded-full bg-surface shadow-card">
+            <Link href={`/ventes?d=${shift(-1)}`} className="grid h-full w-12 place-items-center text-[20px] text-accent-ink hover:bg-fill active:bg-fill" aria-label="Jour précédent">‹</Link>
+            <span className="num px-1 text-[15px]">{day === today ? "Aujourd'hui" : day.split("-").reverse().join("/")}</span>
+            {day < today ? <Link href={`/ventes?d=${shift(1)}`} className="grid h-full w-12 place-items-center text-[20px] text-accent-ink hover:bg-fill active:bg-fill" aria-label="Jour suivant">›</Link> : <span className="w-10" />}
           </div>
           <LinkButton href="/ventes/import"><Upload className="size-4" /> Importer</LinkButton>
           <LinkButton href={`/ventes/saisie?d=${day}`} variant="primary"><Plus className="size-4" /> Saisir des ventes</LinkButton>
@@ -55,19 +55,19 @@ export default async function SalesPage({ searchParams }: PageProps<"/ventes">) 
 
       <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
         <Card className="overflow-hidden">
-          <h2 className="border-b border-line bg-subtle/60 px-5 py-2.5 text-[14px] font-medium">Tickets</h2>
+          <h2 className="border-b border-line bg-subtle/60 px-5 py-2.5 text-[15px] font-medium">Tickets</h2>
           {sales.rows.length === 0 ? (
             <Empty title="Aucune vente ce jour" text="Saisissez les ventes du jour ou importez le journal de la caisse." />
           ) : (
             <ul>
               {sales.rows.map((s) => (
                 <li key={s.id} className="flex items-center gap-4 border-b border-line/70 px-5 py-3 last:border-0">
-                  <span className="num w-12 shrink-0 text-[14px] text-muted">{timeShort(new Date(s.sold_at!))}</span>
+                  <span className="num w-12 shrink-0 text-[15px] text-muted">{timeShort(new Date(s.sold_at!))}</span>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-[14.5px]">{s.items ?? "—"}</div>
+                    <div className="truncate text-[15px]">{s.items ?? "—"}</div>
                     <div className="mt-0.5 flex gap-1.5"><Badge>{SOURCE[s.source!] ?? s.source}</Badge>{s.status !== "COMPLETED" && <Badge tone="warn">Annulée</Badge>}</div>
                   </div>
-                  <span className={s.status === "COMPLETED" ? "num text-[15px] font-semibold" : "num text-[15px] text-faint line-through"}>{mad(Number(s.total), { decimals: true })}</span>
+                  <span className={s.status === "COMPLETED" ? "num text-[16px] font-semibold" : "num text-[16px] text-faint line-through"}>{mad(Number(s.total), { decimals: true })}</span>
                   {s.status === "COMPLETED" && <ActionButton action={undoSale.bind(null, s.id!)} label="Annuler" confirm="Annuler cette vente ? Le stock est remis." variant="ghost" />}
                 </li>
               ))}
@@ -75,10 +75,10 @@ export default async function SalesPage({ searchParams }: PageProps<"/ventes">) 
           )}
         </Card>
         <Card className="self-start overflow-hidden">
-          <h2 className="border-b border-line bg-subtle/60 px-5 py-2.5 text-[14px] font-medium">Vendus ce jour</h2>
+          <h2 className="border-b border-line bg-subtle/60 px-5 py-2.5 text-[15px] font-medium">Vendus ce jour</h2>
           {byItem.rows.length === 0 ? <Empty title="Rien pour l'instant" /> : (
             <ul>{byItem.rows.map((i) => (
-              <li key={i.name} className="flex items-center justify-between gap-3 border-b border-line/70 px-5 py-2.5 text-[14.5px] last:border-0">
+              <li key={i.name} className="flex items-center justify-between gap-3 border-b border-line/70 px-5 py-2.5 text-[15px] last:border-0">
                 <span className="min-w-0 truncate">{i.name}</span>
                 <span className="num shrink-0 text-ink-2">{n(Number(i.qty))} · {mad(Number(i.amount))}</span>
               </li>))}</ul>

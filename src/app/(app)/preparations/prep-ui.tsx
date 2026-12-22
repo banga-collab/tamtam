@@ -32,7 +32,7 @@ function PrepFields({ unit, batch, needs, err, initial }: { unit: string; batch:
       <Field label={`Quantité préparée (${unit})`} error={err}>
         <input name="quantity" defaultValue={initial} onInput={(e) => setTyped(e.currentTarget.value)} inputMode="decimal" className={cn(inputCls, "num h-14 text-center text-[22px]")} aria-invalid={!!err} />
       </Field>
-      <div className="rounded-lg bg-subtle px-4 py-3 text-[14px] text-ink-2" aria-live="polite">
+      <div className="rounded-xl bg-subtle px-4 py-3 text-[15px] text-ink-2" aria-live="polite">
         <p className="mb-1 font-medium">{ok ? `Pour ${fmt(num(typed))} ${unit}, il sort du stock :` : "Tapez la quantité préparée pour voir les ingrédients."}</p>
         {ok && <ul className="space-y-0.5">{needs.map((n) => <li key={n.name}><span className="num font-medium text-ink">{fmt(n.qty * ratio)} {n.unit}</span> de {n.name}</li>)}</ul>}
       </div>
@@ -50,7 +50,7 @@ export function KeepPrep({ recipeId, name, edit }: { recipeId: string; name: str
           <Field label="Elle se compte en" error={err.unit} group>
             <div className="grid grid-cols-3 gap-2">
               {[["kg", "Kilos"], ["L", "Litres"], ["pc", "Pièces"]].map(([value, label]) => (
-                <label key={value} className="flex h-12 cursor-pointer items-center justify-center rounded-lg border border-line text-[15px] has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white">
+                <label key={value} className="flex h-12 cursor-pointer items-center justify-center rounded-xl border border-line text-[16px] has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:checked]:font-semibold has-[:checked]:text-accent-ink">
                   <input type="radio" name="unit" value={value} defaultChecked={(v.unit ?? "kg") === value} className="sr-only" />{label}
                 </label>
               ))}

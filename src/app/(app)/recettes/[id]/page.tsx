@@ -51,7 +51,7 @@ export default async function RecipePage({ params }: PageProps<"/recettes/[id]">
 
   return (
     <div className="animate-rise">
-      <Link href="/recettes" className="mb-4 inline-flex h-11 items-center gap-1.5 text-[14px] text-muted hover:text-ink"><ArrowLeft className="size-4" /> Retour aux recettes</Link>
+      <Link href="/recettes" className="mb-4 inline-flex h-11 items-center gap-1.5 text-[15px] text-muted hover:text-ink"><ArrowLeft className="size-4" /> Retour aux recettes</Link>
       <PageHeader
         title={r.name}
         description={r.isSub ? "Préparation utilisée dans d'autres recettes" : <>{r.category}{!r.isActive && <Badge className="ml-2">Retiré de la carte</Badge>}</>}
@@ -69,8 +69,8 @@ export default async function RecipePage({ params }: PageProps<"/recettes/[id]">
       <PageForm action={saveRecipeLines} submit="Enregistrer la recette" hidden={{ recipeId: id }}>
         <Card className="overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-subtle/60 px-5 py-3">
-            <h2 className="text-[15px] font-medium">Ingrédients</h2>
-            <label className="flex items-center gap-2 text-[14px] text-ink-2">Cette recette donne
+            <h2 className="text-[16px] font-medium">Ingrédients</h2>
+            <label className="flex items-center gap-2 text-[15px] text-ink-2">Cette recette donne
               <input name="yieldQuantity" defaultValue={String(def?.yieldQuantity ?? 1).replace(".", ",")} inputMode="decimal" className={cn(inputCls, "num w-20 text-right")} /> portions
             </label>
           </div>
@@ -78,18 +78,18 @@ export default async function RecipePage({ params }: PageProps<"/recettes/[id]">
             {rows.map((l, i) => (
               <li key={i} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line/70 px-5 py-2.5 last:border-0">
                 <select name={`ref_${i}`} defaultValue={l?.ref ?? ""} aria-label="Ingrédient" className={cn(inputCls, "min-w-0 flex-1 basis-56")}>{options}</select>
-                <label className="flex items-center gap-2 text-[13.5px] text-muted">Quantité
+                <label className="flex items-center gap-2 text-[14px] text-muted">Quantité
                   <input name={`qty_${i}`} defaultValue={l ? String(l.quantity).replace(".", ",") : ""} placeholder="0" inputMode="decimal" className={cn(inputCls, "num w-24 text-right")} />
                   <span className="w-12">{l ? unitOf(l.ref) : ""}</span>
                 </label>
-                <label className="flex items-center gap-2 text-[13.5px] text-muted">Perte %
+                <label className="flex items-center gap-2 text-[14px] text-muted">Perte %
                   <input name={`waste_${i}`} defaultValue={l?.wastePercent ? String(l.wastePercent).replace(".", ",") : ""} placeholder="0" inputMode="decimal" className={cn(inputCls, "num w-16 text-right")} />
                 </label>
-                <span className="num w-24 text-right text-[14px] text-ink-2">{l ? mad(lineCost(l) / (def?.yieldQuantity || 1), { decimals: true }) : ""}</span>
+                <span className="num w-24 text-right text-[15px] text-ink-2">{l ? mad(lineCost(l) / (def?.yieldQuantity || 1), { decimals: true }) : ""}</span>
               </li>
             ))}
           </ul>
-          <p className="border-t border-line px-5 py-3 text-[13.5px] text-muted">
+          <p className="border-t border-line px-5 py-3 text-[14px] text-muted">
             Quantités en g, ml ou pièces, pour toute la recette. Mettez 0 pour enlever un ingrédient. Enregistrez pour obtenir de nouvelles lignes vides.
             Les ventes déjà enregistrées gardent l'ancienne recette.
           </p>

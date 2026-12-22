@@ -38,24 +38,24 @@ export default async function QuickPurchasePage() {
   const PAY: Record<string, string> = { CASH: "espèces", CARD: "carte", TRANSFER: "virement", CHEQUE: "chèque" };
   return (
     <div className="animate-rise">
-      <Link href="/produits" className="mb-3 inline-flex h-11 items-center gap-1.5 text-[14px] text-muted hover:text-ink"><ArrowLeft className="size-4" /> Retour au stock</Link>
+      <Link href="/produits" className="mb-3 inline-flex h-11 items-center gap-1.5 text-[15px] text-muted hover:text-ink"><ArrowLeft className="size-4" /> Retour au stock</Link>
       <PageHeader title="Achat rapide" description="Ce que vous venez d'acheter et de payer. Le stock monte tout de suite." />
       <QuickPurchase products={products} suppliers={sups} places={places} />
       {recent.rows.length > 0 && (
         <Card className="mt-6 overflow-hidden">
-          <h2 className="border-b border-line bg-subtle/60 px-5 py-2.5 text-[14px] font-medium">Derniers achats payés sur place</h2>
+          <h2 className="border-b border-line bg-subtle/60 px-5 py-2.5 text-[15px] font-medium">Derniers achats payés sur place</h2>
           <ul>
             {recent.rows.map((g) => (
               <li key={g.id} className="flex items-center gap-4 border-b border-line/70 px-5 py-3 last:border-0">
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[15px]">{g.items}</div>
-                  <div className="text-[13.5px] text-muted">{dateShort(new Date(g.received_at!))} à {timeShort(new Date(g.received_at!))} · {g.supplier} · {PAY[g.payment_method!] ?? g.payment_method}</div>
+                  <div className="truncate text-[16px]">{g.items}</div>
+                  <div className="text-[14px] text-muted">{dateShort(new Date(g.received_at!))} à {timeShort(new Date(g.received_at!))} · {g.supplier} · {PAY[g.payment_method!] ?? g.payment_method}</div>
                 </div>
                 <span className="num text-[16px] font-semibold">{mad(Number(g.paid_amount))}</span>
               </li>
             ))}
           </ul>
-          <p className="border-t border-line px-5 py-3 text-[13.5px] text-muted">Ces achats ne sont pas ajoutés aux charges : la marchandise est comptée dans le résultat au moment où elle est utilisée, pas deux fois.</p>
+          <p className="border-t border-line px-5 py-3 text-[14px] text-muted">Ces achats ne sont pas ajoutés aux charges : la marchandise est comptée dans le résultat au moment où elle est utilisée, pas deux fois.</p>
         </Card>
       )}
     </div>

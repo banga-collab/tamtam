@@ -33,11 +33,11 @@ export function StartReal() {
   return (
     <form action={action} className="mt-4 flex flex-wrap items-end gap-3">
       <label className="block">
-        <span className="mb-1.5 block text-[14px] font-medium text-ink-2">Pour confirmer, tapez EFFACER</span>
+        <span className="mb-1.5 block text-[15px] font-medium text-ink-2">Pour confirmer, tapez EFFACER</span>
         <input name="confirm" autoComplete="off" className={cn(inputCls, "w-48")} />
       </label>
       <Button type="submit" variant="danger" className="border border-bad/30" disabled={pending}>{pending ? "Effacement…" : "Tout effacer et commencer"}</Button>
-      {state && !state.ok && <p role="alert" className="w-full text-[14px] text-bad">{state.message}</p>}
+      {state && !state.ok && <p role="alert" className="w-full text-[15px] text-bad">{state.message}</p>}
     </form>
   );
 }

@@ -8,13 +8,14 @@ const num = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
 /** 12 345 MAD — whole dirhams for dashboards. */
 export function mad(n: number, opts: { decimals?: boolean; sign?: boolean } = {}) {
   const f = opts.decimals ? money2 : money0;
-  const s = f.format(Math.abs(n));
+  // The narrow space of fr-FR is missing from the font: use the plain non-breaking one.
+  const s = f.format(Math.abs(n)).replace(/\u202f/g, "\u00a0");
   const sign = n < 0 ? "−" : opts.sign && n > 0 ? "+" : "";
   return `${sign}${s} MAD`;
 }
 
 export function n(v: number) {
-  return num.format(v);
+  return num.format(v).replace(/\u202f/g, "\u00a0");
 }
 
 export function pct(v: number, digits = 1) {

@@ -21,8 +21,8 @@ export function PageForm({ action, submit, children, hidden, secondary, readOnly
     <form ref={ref} onSubmit={keepOnError(formAction)} noValidate>
       {hidden && Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       {children}
-      {!readOnly && <div className="sticky bottom-16 z-10 mt-5 flex print:hidden flex-wrap items-center justify-end gap-3 rounded-[var(--radius-card)] border border-line bg-surface px-5 py-3 shadow-pop lg:bottom-4">
-        {state && <p role={state.ok ? "status" : "alert"} className={state.ok ? "mr-auto text-[14px] text-ok" : "mr-auto text-[14px] text-bad"}>{state.message}</p>}
+      {!readOnly && <div className="material sticky bottom-24 z-10 mt-5 flex flex-wrap items-center justify-end gap-3 rounded-[20px] px-4 py-3 print:hidden lg:bottom-4">
+        {state && <p role={state.ok ? "status" : "alert"} className={state.ok ? "mr-auto text-[15px] font-medium text-ok" : "mr-auto text-[15px] font-medium text-bad"}>{state.message}</p>}
         {secondary}
         <Button type="submit" variant="primary" disabled={pending}>{pending ? "Enregistrement…" : submit}</Button>
       </div>}

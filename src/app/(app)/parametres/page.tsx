@@ -34,7 +34,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/paramet
       <CardHeader title={title} hint={hint} action={<AddItem kind={kind} title={addTitle} />} />
       <ul className="border-t border-line">
         {items.map((i) => (
-          <li key={i.id} className="flex items-center justify-between gap-2 border-b border-line/70 px-5 py-1.5 text-[15px] last:border-0"><span className="min-w-0 flex-1">{i.name}</span><RenameItem kind={kind} id={i.id} name={i.name} />
+          <li key={i.id} className="flex items-center justify-between gap-2 border-b border-line/70 px-5 py-1.5 text-[16px] last:border-0"><span className="min-w-0 flex-1">{i.name}</span><RenameItem kind={kind} id={i.id} name={i.name} />
             {kind === "location" && items.length > 1 && <ActionButton action={removeLocation.bind(null, i.id)} label="Retirer" confirm="Retirer ce lieu ?" variant="ghost" />}</li>
         ))}
       </ul>
@@ -44,12 +44,12 @@ export default async function SettingsPage({ searchParams }: PageProps<"/paramet
   return (
     <div className="animate-rise space-y-5">
       <PageHeader title="Paramètres" />
-      {sp.pret === "1" && <p role="status" className="rounded-lg bg-ok-soft px-4 py-3 text-[15px] text-ok">Les données ont été effacées. Vous pouvez ajouter vos produits, vos fournisseurs et votre carte.</p>}
+      {sp.pret === "1" && <p role="status" className="rounded-xl bg-ok-soft px-4 py-3 text-[16px] text-ok">Les données ont été effacées. Vous pouvez ajouter vos produits, vos fournisseurs et votre carte.</p>}
 
       <PageForm action={saveIdentity} submit="Enregistrer">
         <Card className="grid gap-4 px-5 py-5 sm:grid-cols-2">
-          <label className="block"><span className="mb-1.5 block text-[14px] font-medium text-ink-2">Nom du logiciel (affiché en haut du menu)</span><input name="productName" defaultValue={org.productName} className={inputCls} /></label>
-          <label className="block"><span className="mb-1.5 block text-[14px] font-medium text-ink-2">Nom du restaurant</span><input name="restaurantName" defaultValue={resto.name} className={inputCls} /></label>
+          <label className="block"><span className="mb-1.5 block text-[15px] font-medium text-ink-2">Nom du logiciel (affiché en haut du menu)</span><input name="productName" defaultValue={org.productName} className={inputCls} /></label>
+          <label className="block"><span className="mb-1.5 block text-[15px] font-medium text-ink-2">Nom du restaurant</span><input name="restaurantName" defaultValue={resto.name} className={inputCls} /></label>
         </Card>
       </PageForm>
 
@@ -64,7 +64,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/paramet
           <CardHeader title="Retenues sur salaire (employés déclarés)" hint="À faire vérifier par votre comptable avant d'établir de vrais bulletins. Le barème de l'IR (loi de finances 2025) est fixe dans le logiciel." />
           <div className="grid gap-4 border-t border-line px-5 py-5 sm:grid-cols-2 lg:grid-cols-3">
             {(Object.keys(DEFAULT_RATES) as (keyof PayrollRates)[]).map((k) => (
-              <label key={k} className="block"><span className="mb-1.5 block text-[14px] font-medium text-ink-2">{RATE_LABELS[k]}</span>
+              <label key={k} className="block"><span className="mb-1.5 block text-[15px] font-medium text-ink-2">{RATE_LABELS[k]}</span>
                 <input name={k} defaultValue={String(rates[k]).replace(".", ",")} inputMode="decimal" className={cn(inputCls, "num")} /></label>
             ))}
           </div>
@@ -74,7 +74,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/paramet
       {permissions.includes("*") && (
         <Card className="border-bad/30 px-5 py-5">
           <h2 className="text-[16px] font-semibold text-bad">Commencer avec mes vraies données</h2>
-          <p className="mt-1 max-w-2xl text-[15px] leading-6 text-ink-2">
+          <p className="mt-1 max-w-2xl text-[16px] leading-6 text-ink-2">
             Efface <b className="font-medium">tous</b> les produits, le stock, les ventes, les achats, les recettes, les charges, les employés et les autres comptes{org.isDemo ? " de la démonstration" : ""}.
             Sont gardés : votre compte, les lieux de stockage, les familles, les catégories de charges et les rôles. <b className="font-medium">C'est définitif.</b>
           </p>

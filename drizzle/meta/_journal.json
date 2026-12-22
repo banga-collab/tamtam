@@ -78,6 +78,13 @@
       "when": 1797956104003,
       "tag": "0010_magical_norman_osborn",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797957947989,
+      "tag": "0011_old_power_pack",
+      "breakpoints": true
     }
   ]
 }

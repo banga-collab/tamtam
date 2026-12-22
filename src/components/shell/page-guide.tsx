@@ -11,13 +11,13 @@ export function PageGuide({ className, dark, floating }: { className?: string; d
   const g = guideFor(path);
   if (!g) return null;
   return (
-    <details key={path} className={cn("group print:hidden", floating ? "relative" : "rounded-xl border", !floating && (dark ? "border-white/15 bg-white/5 text-white" : "border-accent/25 bg-accent-soft/60 text-ink"), className)}>
-      <summary className={cn("flex min-h-12 cursor-pointer list-none items-center gap-2.5 text-[15px] font-medium [&::-webkit-details-marker]:hidden", floating ? "rounded-xl px-4 text-side-ink/80 hover:bg-white/10" : "px-4")}>
+    <details key={path} className={cn("group print:hidden", floating ? "relative" : "rounded-[20px]", !floating && (dark ? "bg-white/8 text-white" : "bg-accent-soft text-ink"), className)}>
+      <summary className={cn("flex min-h-12 cursor-pointer list-none items-center gap-2.5 text-[16px] font-semibold [&::-webkit-details-marker]:hidden", floating ? "rounded-xl px-4 text-side-ink/80 hover:bg-white/10" : "px-4")}>
         <CircleHelp className={cn("size-5 shrink-0", floating ? "" : dark ? "text-white/80" : "text-accent")} />
         <span className={floating ? "hidden md:inline" : ""}>{floating ? "Aide" : "Comment ça marche ?"}</span>
         {!floating && <ChevronDown className="ml-auto size-4 shrink-0 transition-transform group-open:rotate-180" />}
       </summary>
-      <div className={cn("space-y-3 text-[15px] leading-6", floating ? "absolute right-0 top-full z-50 mt-2 w-[min(92vw,420px)] rounded-xl border border-line bg-surface p-4 text-ink shadow-pop" : "px-4 pb-4")}>
+      <div className={cn("space-y-3 text-[16px] leading-6", floating ? "absolute right-0 top-full z-50 mt-2 w-[min(92vw,440px)] rounded-[22px] bg-surface p-5 text-ink shadow-pop" : "px-4 pb-4")}>
         <p className="font-medium">{g.goal}</p>
         <ol className="space-y-1.5">
           {g.steps.map((s, i) => (
@@ -27,7 +27,7 @@ export function PageGuide({ className, dark, floating }: { className?: string; d
             </li>
           ))}
         </ol>
-        {g.tip && <p className={cn("rounded-lg px-3 py-2 text-[14px]", dark ? "bg-white/10" : "bg-surface text-ink-2")}><span className="font-semibold">Bon à savoir : </span>{g.tip}</p>}
+        {g.tip && <p className={cn("rounded-[14px] px-3.5 py-2.5 text-[15px]", dark ? "bg-white/10" : "bg-surface text-ink-2")}><span className="font-semibold">Bon à savoir : </span>{g.tip}</p>}
       </div>
     </details>
   );

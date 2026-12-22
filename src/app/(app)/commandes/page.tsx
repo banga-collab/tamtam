@@ -27,12 +27,12 @@ export default async function OrdersPage() {
         actions={<LinkButton href="/commandes/nouvelle" variant="primary"><Plus className="size-4" /> Nouvelle commande</LinkButton>} />
       {groups.length > 0 && (
         <div className="mb-5">
-          <h2 className="mb-2 text-[15px] font-semibold">À commander <span className="font-normal text-muted">· d'après ce qui a été utilisé ces 14 derniers jours</span></h2>
+          <h2 className="mb-2 text-[16px] font-semibold">À commander <span className="font-normal text-muted">· d'après ce qui a été utilisé ces 14 derniers jours</span></h2>
           <div className="grid gap-3 lg:grid-cols-2">
             {groups.map((g) => (
               <Card key={g.id} className="overflow-hidden">
                 <div className="flex items-center justify-between gap-3 border-b border-line bg-subtle/60 px-5 py-2.5">
-                  <span className="text-[15px] font-medium">{g.name}</span>
+                  <span className="text-[16px] font-medium">{g.name}</span>
                   {g.id && <LinkButton href={`/commandes/nouvelle?f=${g.id}`} variant="primary" size="sm">Commander</LinkButton>}
                 </div>
                 <ul>
@@ -41,8 +41,8 @@ export default async function OrdersPage() {
                     return (
                       <li key={x.productId} className="flex items-center gap-3 border-b border-line/70 px-5 py-2.5 last:border-0">
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2 text-[15.5px] font-medium">{x.name}{x.reason === "out" && <Badge tone="bad">Épuisé</Badge>}</div>
-                          <div className="num text-[13.5px] text-muted">
+                          <div className="flex flex-wrap items-center gap-2 text-[16px] font-medium">{x.name}{x.reason === "out" && <Badge tone="bad">Épuisé</Badge>}</div>
+                          <div className="num text-[14px] text-muted">
                             Reste {n(Math.max(0, x.quantity) / du.factor)} {du.label}
                             {x.avgDaily > 0 && <> · {n(x.avgDaily / du.factor)} {du.label} par jour</>}
                             {x.daysLeft !== null && x.reason !== "out" && <> · {x.daysLeft < 1 ? "moins d'un jour" : `${Math.floor(x.daysLeft)} jour${x.daysLeft >= 2 ? "s" : ""}`} de stock</>}
@@ -70,7 +70,7 @@ export default async function OrdersPage() {
                   <Link href={`/commandes/${o.id}`} className="flex items-center gap-4 px-5 py-3.5 hover:bg-subtle/50">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2"><span className="text-[16px] font-medium">{o.supplier}</span><Badge tone={st.tone}>{st.label}</Badge></div>
-                      <div className="num text-[13.5px] text-muted">{o.number} · {dateShort(new Date(o.created_at!))} · {o.lines} produits{o.expected ? ` · prévue le ${dateShort(o.expected)}` : ""}</div>
+                      <div className="num text-[14px] text-muted">{o.number} · {dateShort(new Date(o.created_at!))} · {o.lines} produits{o.expected ? ` · prévue le ${dateShort(o.expected)}` : ""}</div>
                     </div>
                     <div className="num text-[16px] font-semibold">{mad(Number(o.total))}</div>
                     <ChevronRight className="size-4 text-faint" />

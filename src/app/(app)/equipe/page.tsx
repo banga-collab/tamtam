@@ -20,13 +20,13 @@ export default async function TeamPage() {
       <PageHeader title="Équipe et accès" description="Qui peut se connecter, et ce que chacun peut ouvrir." actions={<><MyPassword /><UserForm roles={roleOpts} /></>} />
 
       <Card className="mb-5 overflow-hidden">
-        <h2 className="border-b border-line bg-subtle/60 px-5 py-2.5 text-[14px] font-medium">Comptes</h2>
+        <h2 className="border-b border-line bg-subtle/60 px-5 py-2.5 text-[15px] font-medium">Comptes</h2>
         <ul>
           {people.map((p) => (
             <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line/70 px-5 py-3 last:border-0">
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2 text-[15.5px] font-medium">{p.name}{p.id === user.id && <Badge tone="accent">Vous</Badge>}{!p.isActive && <Badge tone="bad">Bloqué</Badge>}{!p.passwordHash && <Badge tone="warn">Sans mot de passe</Badge>}</div>
-                <div className="text-[13.5px] text-muted">{p.email} · {allRoles.find((r) => r.id === p.roleId)?.name}</div>
+                <div className="flex flex-wrap items-center gap-2 text-[16px] font-medium">{p.name}{p.id === user.id && <Badge tone="accent">Vous</Badge>}{!p.isActive && <Badge tone="bad">Bloqué</Badge>}{!p.passwordHash && <Badge tone="warn">Sans mot de passe</Badge>}</div>
+                <div className="text-[14px] text-muted">{p.email} · {allRoles.find((r) => r.id === p.roleId)?.name}</div>
               </div>
               <div className="flex items-center gap-1">
                 <UserForm u={{ id: p.id, name: p.name, email: p.email, roleId: p.roleId }} roles={roleOpts} />
@@ -39,9 +39,9 @@ export default async function TeamPage() {
 
       <PageForm action={saveRoles} submit="Enregistrer les accès">
         <Card className="overflow-hidden">
-          <h2 className="border-b border-line bg-subtle/60 px-5 py-2.5 text-[14px] font-medium">Ce que chaque rôle peut ouvrir</h2>
+          <h2 className="border-b border-line bg-subtle/60 px-5 py-2.5 text-[15px] font-medium">Ce que chaque rôle peut ouvrir</h2>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-[14px]">
+            <table className="w-full min-w-[720px] text-[15px]">
               <thead><tr className="border-b border-line text-left text-[13px] text-muted">
                 <th className="px-5 py-2 font-medium">Rôle</th>
                 {MODULES.map((m) => <th key={m.key} className="px-2 py-2 text-center font-medium">{m.label}</th>)}

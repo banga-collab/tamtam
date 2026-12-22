@@ -31,7 +31,7 @@ export default async function CountPage({ params }: PageProps<"/inventaires/[id]
 
   return (
     <div className="animate-rise">
-      <Link href="/inventaires" className="mb-4 inline-flex h-11 items-center gap-1.5 text-[14px] text-muted hover:text-ink"><ArrowLeft className="size-4" /> Retour aux inventaires</Link>
+      <Link href="/inventaires" className="mb-4 inline-flex h-11 items-center gap-1.5 text-[15px] text-muted hover:text-ink"><ArrowLeft className="size-4" /> Retour aux inventaires</Link>
       <PageHeader title={`Inventaire du ${dateShort(new Date(count.created_at!))}${count.place ? ` · ${count.place}` : ""}`}
         description={open ? (count.place ? `Comptez seulement ce qui est dans « ${count.place} ». ` : "") + "Écrivez ce que vous comptez. Laissez vide ce que vous n'avez pas compté : cela ne changera rien." : <>Écart total par rapport au stock attendu : <b className={cn("num font-medium", gap < 0 ? "text-bad" : "text-ink")}>{mad(gap, { sign: true })}</b></>}
         actions={<Badge tone={open ? "accent" : "ok"}>{open ? "En cours" : "Validé"}</Badge>} />
@@ -40,7 +40,7 @@ export default async function CountPage({ params }: PageProps<"/inventaires/[id]
         <div className="space-y-5">
           {cats.map((c) => (
             <Card key={c} className="overflow-hidden">
-              <h2 className="border-b border-line bg-subtle/60 px-5 py-2.5 text-[14px] font-medium">{c}</h2>
+              <h2 className="border-b border-line bg-subtle/60 px-5 py-2.5 text-[15px] font-medium">{c}</h2>
               <ul>
                 {r.rows.filter((x) => x.category === c).map((x) => {
                   const du = displayUnit(x.unit!);
@@ -50,16 +50,16 @@ export default async function CountPage({ params }: PageProps<"/inventaires/[id]
                   return (
                     <li key={x.id} className="flex items-center gap-4 border-b border-line/70 px-5 py-2.5 last:border-0">
                       <label htmlFor={`c_${x.id}`} className="min-w-0 flex-1">
-                        <span className="block truncate text-[15px] font-medium">{x.name}</span>
-                        <span className="num text-[13.5px] text-muted">Attendu : {n(expected)} {du.label}</span>
+                        <span className="block truncate text-[16px] font-medium">{x.name}</span>
+                        <span className="num text-[14px] text-muted">Attendu : {n(expected)} {du.label}</span>
                       </label>
                       {open ? (
-                        <span className="flex items-center gap-2 text-[13.5px] text-muted">
+                        <span className="flex items-center gap-2 text-[14px] text-muted">
                           <input id={`c_${x.id}`} name={`c_${x.id}`} defaultValue={counted === null ? "" : fmt(counted)} inputMode="decimal" placeholder="—" className={cn(inputCls, "num w-24 text-right")} />
                           <span className="w-12">{du.label}</span>
                         </span>
                       ) : (
-                        <span className="num text-right text-[15px]">
+                        <span className="num text-right text-[16px]">
                           {counted === null ? <span className="text-faint">non compté</span> : <>{n(counted)} {du.label}{diff !== 0 && <span className={cn("ml-2 font-semibold", diff! < 0 ? "text-bad" : "text-ok")}>{diff! > 0 ? "+" : "−"}{n(Math.abs(diff!))}</span>}</>}
                         </span>
                       )}
