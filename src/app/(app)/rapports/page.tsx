@@ -1,4 +1,4 @@
-import { Download } from "lucide-react";
+import { Download, FileDown } from "lucide-react";
 import Link from "next/link";
 import { PrintButton } from "@/components/ui/page-form";
 import { PeriodBar } from "@/components/ui/period-bar";
@@ -32,6 +32,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/rapports
   const dishQty = dishes.reduce((a, d) => a + d.qty, 0), dishRevenue = dishes.reduce((a, d) => a + d.revenue, 0);
   const chargeTotal = charges.reduce((a, c) => a + c.total, 0), staffTotal = staff.reduce((a, e) => a + e.cost, 0);
   const pq = periodQuery(period);
+  const dishMore = `${cat ? `&cat=${encodeURIComponent(cat)}` : ""}${q ? `&q=${encodeURIComponent(q)}` : ""}`;
   const lines: [string, number][] = [["Ventes", t.sales], ["Marchandise utilisée", -t.material], ["Pertes et casse", -t.waste], ["Charges", -t.charges], ["Salaires", -t.salaries]];
   const dl = (type: string, label: string, more = "") => (
     <a href={`/rapports/export?type=${type}&${pq}${more}`} className={cn(buttonCls("secondary", "sm"), "print:hidden")} download><Download className="size-4" /> {label}</a>
@@ -39,11 +40,10 @@ export default async function ReportsPage({ searchParams }: PageProps<"/rapports
   const head = (title: string, type: string, more = "") => (
     <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3"><h2 className="text-[17px] font-semibold">{title}</h2>{dl(type, "Excel", more)}</div>
   );
-  const dishMore = `${cat ? `&cat=${encodeURIComponent(cat)}` : ""}${q ? `&q=${encodeURIComponent(q)}` : ""}`;
 
   return (
     <div className="animate-rise">
-      <PageHeader title="Rapports" description={period.label} actions={<PrintButton />} />
+      <PageHeader title="Rapports" description={period.label} actions={<span className="flex flex-wrap gap-2 print:hidden"><a href={`/rapports/pdf?${pq}${dishMore}`} download className={buttonCls("primary")}><FileDown className="size-4" /> Télécharger le PDF</a><PrintButton /></span>} />
       <PeriodBar path="/rapports" period={period} keep={{ cat, q }} />
 
       <Card className="mb-5 grid grid-cols-2 gap-5 px-6 py-5 sm:grid-cols-4">
@@ -164,7 +164,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/rapports
           <h2 className="text-[17px] font-semibold">Stock</h2>
           <p className="mt-1 text-[15px] text-muted">État d'aujourd'hui, sans lien avec la période.</p>
           <div className="mt-3 flex flex-wrap gap-2">{dl("stock", "État du stock")}{dl("mouvements", "Historique du stock")}</div>
-          <p className="mt-3 text-[14px] text-muted">Pour un PDF : « Imprimer ou PDF », puis « Enregistrer au format PDF ».</p>
+          <p className="mt-3 text-[14px] text-muted">Le bouton « Télécharger le PDF » en haut donne tout le rapport en un seul fichier.</p>
         </Card>
       </div>
     </div>

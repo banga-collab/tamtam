@@ -46,6 +46,6 @@ export function keepOnError(formAction: (f: FormData) => void) {
   };
 }
 
-export function PrintButton({ label = "Imprimer ou PDF" }: { label?: string }) {
-  return <Button type="button" onClick={() => window.print()}>{label}</Button>;
+export function PrintButton({ label = "Imprimer" }: { label?: string }) {
+  return <Button type="button" className="print:hidden" onClick={() => window.print()}>{label}</Button>;
 }

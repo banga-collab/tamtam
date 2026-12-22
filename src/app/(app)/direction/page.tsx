@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowUpRight, Download } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Download, FileDown } from "lucide-react";
 import Link from "next/link";
 import { FinanceChart } from "@/components/charts/finance-chart";
 import { PrintButton } from "@/components/ui/page-form";
@@ -54,6 +54,7 @@ export default async function DirectionPage({ searchParams }: PageProps<"/direct
     <div className="animate-rise">
       <PageHeader title="Direction" description={`${period.label} · comparé aux ${before.days > 1 ? `${before.days} jours` : "jour"} d'avant`}
         actions={<span className="flex flex-wrap gap-2 print:hidden">
+          <a href={`/rapports/pdf?${pq}`} download className={buttonCls("primary")}><FileDown className="size-4" /> Télécharger le PDF</a>
           <a href={`/rapports/export?type=resultat&${pq}`} download className={buttonCls("secondary")}><Download className="size-4" /> Excel</a>
           <PrintButton />
         </span>} />
