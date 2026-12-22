@@ -1,5 +1,6 @@
 import { PGlite } from "@electric-sql/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
+import { and, eq } from "drizzle-orm";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createDb, type Database } from "@/db/client";
@@ -46,6 +47,15 @@ describe("stock places", () => {
     await expect(checkSplit(db, actor.organizationId, 20_000, [{ locationId: froid, quantity: 19_000 }], 2_000)).rejects.toThrow(StockError);
   });
 
+  it("refuses, before writing anything, a split the main place cannot cover (it was below zero)", async () => {
+    // Cuisine holds 3 kg. Had it been 15 kg short, a 20 kg entry would leave 5 kg: 10 kg cannot leave.
+    await expect(checkSplit(db, actor.organizationId, 1_000, [{ locationId: froid, quantity: 1_000 }], 0, meat)).resolves.toBeUndefined();
+    await db.update(s.stockBalances).set({ quantity: "-15000" }).where(and(eq(s.stockBalances.productId, meat), eq(s.stockBalances.locationId, cuisine)));
+    await expect(checkSplit(db, actor.organizationId, 20_000, [{ locationId: froid, quantity: 10_000 }], 0, meat)).rejects.toThrow(/dessous de zéro/);
+    await expect(checkSplit(db, actor.organizationId, 20_000, [{ locationId: froid, quantity: 4_000 }], 1_000, meat)).resolves.toBeUndefined();
+    await db.update(s.stockBalances).set({ quantity: "3000" }).where(and(eq(s.stockBalances.productId, meat), eq(s.stockBalances.locationId, cuisine)));
+  });
+
   it("a transfer moves stock and refuses more than the place holds", async () => {
     await transferStock(db, actor, { productId: meat, fromLocationId: froid, toLocationId: frigo, quantity: 4_000 });
     expect(await at()).toEqual({ Cuisine: 3_000, "Chambre froide": 6_000, Frigo: 9_000 });
@@ -73,5 +83,16 @@ describe("stock places", () => {
   it("counting the whole stock takes the gap from the main place first", async () => {
     await quickCount(db, actor, [{ productId: meat, counted: 13_500 }]); // 17.5 kg expected, 4 kg missing
     expect(await at()).toEqual({ Cuisine: 0, "Chambre froide": 5_500, Frigo: 8_000 });
+  });
+
+  it("an entry that was moved to another place cannot be cancelled until it is moved back", async () => {
+    const before = await at();
+    const entry = await receiveStock(db, actor, { productId: meat, packs: 50, pricePerPack: 90 });
+    const full = (await at()).Cuisine;
+    await transferStock(db, actor, { productId: meat, fromLocationId: cuisine, toLocationId: froid, quantity: full });
+    await expect(cancelMovement(db, actor, entry.id)).rejects.toThrow(/Déplacer/);
+    await transferStock(db, actor, { productId: meat, fromLocationId: froid, toLocationId: cuisine, quantity: full });
+    await cancelMovement(db, actor, entry.id);
+    expect(await at()).toEqual(before);
   });
 });

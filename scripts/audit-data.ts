@@ -9,6 +9,28 @@ type Check = { name: string; query: ReturnType<typeof sql> };
 
 const checks: Check[] = [
   {
+    name: "Stock d'un lieu différent de la somme de ses mouvements",
+    query: sql`SELECT COALESCE(b.product_id, m.product_id) AS product, COALESCE(b.quantity, 0) AS balance, COALESCE(m.q, 0) AS ledger
+      FROM stock_balances b
+      FULL JOIN (SELECT product_id, location_id, SUM(quantity) AS q FROM stock_movements GROUP BY 1, 2) m
+        ON m.product_id = b.product_id AND m.location_id = b.location_id
+      WHERE ABS(COALESCE(b.quantity, 0) - COALESCE(m.q, 0)) > 0.001`,
+  },
+  {
+    name: "Lieu en dessous de zéro alors qu'un autre lieu a du stock",
+    query: sql`SELECT b.product_id, b.quantity FROM stock_balances b
+      WHERE b.quantity < -0.001 AND EXISTS (SELECT 1 FROM stock_balances o WHERE o.product_id = b.product_id AND o.location_id <> b.location_id AND o.quantity > 0.001)`,
+  },
+  {
+    name: "Produit actif sans lieu principal",
+    query: sql`SELECT id, name FROM products WHERE default_location_id IS NULL AND is_active`,
+  },
+  {
+    name: "Transfert qui change le stock total (entrée ≠ sortie)",
+    query: sql`SELECT product_id, occurred_at, SUM(quantity) AS net FROM stock_movements
+      WHERE type = 'STOCK_TRANSFER' GROUP BY 1, 2 HAVING ABS(SUM(quantity)) > 0.001`,
+  },
+  {
     name: "Ticket dont le total ne correspond pas à ses lignes (écart > 0,05 MAD)",
     query: sql`SELECT s.id, s.total, SUM(i.quantity * i.unit_price) AS lines
       FROM sales s JOIN sale_items i ON i.sale_id = s.id

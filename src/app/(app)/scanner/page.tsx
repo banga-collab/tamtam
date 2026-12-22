@@ -22,7 +22,7 @@ export default async function ScannerPage() {
   const codes = await db.select().from(productBarcodes).where(eq(productBarcodes.organizationId, org.id)).orderBy(asc(productBarcodes.createdAt));
   return (
     <>
-      <Link href="/produits" className="mb-4 inline-flex h-9 items-center gap-1.5 text-[14px] text-muted hover:text-ink"><ArrowLeft className="size-4" /> Retour au stock</Link>
+      <Link href="/produits" className="mb-3 inline-flex h-11 items-center gap-1.5 text-[14px] text-muted hover:text-ink"><ArrowLeft className="size-4" /> Retour au stock</Link>
       <PageHeader title="Scanner" description="Scannez ce qui arrive ou ce qui sort : le stock se met à jour en un geste." />
       <ScanScreen
         products={prods.map((p) => {

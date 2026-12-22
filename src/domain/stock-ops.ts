@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { Database } from "@/db/client";
-import { products, stockBalances, stockMovements, units, wasteRecords } from "@/db/schema";
+import { locations, products, stockBalances, stockMovements, units, wasteRecords } from "@/db/schema";
 import { postMovements, reverseMovement, StockError, type MovementType } from "./stock";
 import { purchasePriceToStockCost, purchaseToStock, round4 } from "./units";
 
@@ -125,6 +125,15 @@ export async function cancelMovement(db: Database, actor: Actor, movementId: str
   const p = await loadProduct(db, actor.organizationId, m.productId);
   if (p.quantity - Number(m.quantity) < -1e-9) {
     throw new StockError("Impossible d'annuler : une partie de ce stock a déjà été utilisée.");
+  }
+  // An entry can only be taken back from the place it went into: if it was moved since, that place would go below zero.
+  if (Number(m.quantity) > 0) {
+    const [here] = await db.select({ q: stockBalances.quantity, name: locations.name }).from(stockBalances)
+      .innerJoin(locations, eq(locations.id, stockBalances.locationId))
+      .where(and(eq(stockBalances.productId, m.productId), eq(stockBalances.locationId, m.locationId)));
+    if (Number(here?.q ?? 0) - Number(m.quantity) < -1e-9) {
+      throw new StockError(`Impossible d'annuler : ce stock n'est plus dans « ${here?.name ?? "ce lieu"} ». Remettez-le d'abord avec « Déplacer ».`);
+    }
   }
   const rev = await reverseMovement(db, movementId, actor.userId, "Saisie annulée");
   // One entry taken from several places is several lines: cancel them together.

@@ -94,7 +94,7 @@ export default async function ProductPage({ params }: PageProps<"/produits/[id]"
                 <span className="w-full text-[15px] font-medium sm:w-auto sm:flex-1">{x.name}</span>
                 {x.main
                   ? <Badge tone="accent">Lieu principal</Badge>
-                  : <ActionButton action={changeMainPlace.bind(null, p.id, x.locationId)} label="Mettre en principal" variant="ghost" />}
+                  : <ActionButton action={changeMainPlace.bind(null, p.id, x.locationId)} label="Mettre en principal" variant="ghost" size="md" />}
                 <span className={cn("num ml-auto w-28 text-right text-[16px] font-semibold", x.quantity === 0 && "font-normal text-faint", x.quantity < 0 && "text-bad")}>{n(x.quantity / du.factor)} {du.label}</span>
               </li>
             ))}

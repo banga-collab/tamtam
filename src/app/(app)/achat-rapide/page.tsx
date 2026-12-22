@@ -38,7 +38,7 @@ export default async function QuickPurchasePage() {
   const PAY: Record<string, string> = { CASH: "espèces", CARD: "carte", TRANSFER: "virement", CHEQUE: "chèque" };
   return (
     <div className="animate-rise">
-      <Link href="/produits" className="mb-4 inline-flex h-9 items-center gap-1.5 text-[14px] text-muted hover:text-ink"><ArrowLeft className="size-4" /> Retour au stock</Link>
+      <Link href="/produits" className="mb-3 inline-flex h-11 items-center gap-1.5 text-[14px] text-muted hover:text-ink"><ArrowLeft className="size-4" /> Retour au stock</Link>
       <PageHeader title="Achat rapide" description="Ce que vous venez d'acheter et de payer. Le stock monte tout de suite." />
       <QuickPurchase products={products} suppliers={sups} places={places} />
       {recent.rows.length > 0 && (

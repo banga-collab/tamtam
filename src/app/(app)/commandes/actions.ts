@@ -78,7 +78,7 @@ export async function receiveOrder(_: FormState, form: FormData): Promise<FormSt
     if (kept.length || direct > 0) splits.push({ productId: i.productId, received: packs * Number(prod.factor), parts: kept, direct });
   }
   try {
-    for (const sp of splits) await checkSplit(db, org.id, sp.received, sp.parts, sp.direct);
+    for (const sp of splits) await checkSplit(db, org.id, sp.received, sp.parts, sp.direct, sp.productId);
     const receipt = await receiveDelivery(db, { organizationId: org.id, restaurantId: resto.id, userId: user.id }, {
       supplierId: po.supplierId, purchaseOrderId: po.id, lines, reference: String(form.get("reference") ?? ""),
     });

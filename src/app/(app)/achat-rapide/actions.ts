@@ -34,7 +34,7 @@ export async function savePurchase(_: FormState, form: FormData): Promise<FormSt
   if (!p.success) return { ok: false, message: ["Nombre invalide", "Invalid input"].includes(p.error.issues[0]?.message ?? "") ? "Remplissez la quantité et le prix de chaque produit." : p.error.issues[0]?.message ?? "Achat invalide." };
   try {
     const actor = { organizationId: org.id, restaurantId: resto.id, userId: user.id };
-    for (const l of p.data.lines) await checkSplit(db, org.id, l.quantity, l.split, l.direct);
+    for (const l of p.data.lines) await checkSplit(db, org.id, l.quantity, l.split, l.direct, l.productId);
     const receipt = await directPurchase(db, { organizationId: org.id, restaurantId: resto.id, userId: user.id }, {
       supplierId: p.data.supplierId || undefined, paymentMethod: p.data.paymentMethod,
       lines: p.data.lines.map((l) => ({ productId: l.productId, quantity: l.quantity, total: l.total, expiryDate: l.expiryDate || undefined })),

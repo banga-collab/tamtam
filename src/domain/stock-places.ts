@@ -47,7 +47,7 @@ export async function transferStock(
 export interface SplitPart { locationId: string; quantity: number }
 
 /** Checks a split before anything is written: known places, positive parts, not more than what came in. */
-export async function checkSplit(db: Database, organizationId: string, received: number, parts: SplitPart[], direct: number) {
+export async function checkSplit(db: Database, organizationId: string, received: number, parts: SplitPart[], direct: number, productId?: string) {
   const locs = await db.select({ id: s.locations.id }).from(s.locations).where(eq(s.locations.organizationId, organizationId));
   for (const p of parts) {
     if (!(p.quantity > 0)) throw new StockError("Chaque part doit être positive");
@@ -56,6 +56,15 @@ export async function checkSplit(db: Database, organizationId: string, received:
   if (direct < 0) throw new StockError("La consommation directe ne peut pas être négative");
   const total = round4(parts.reduce((a, p) => a + p.quantity, 0) + direct);
   if (total > received + 1e-6) throw new StockError("Vous répartissez plus que la quantité reçue");
+  // The parts leave the main place after the entry. If that place was below zero (sold without a purchase),
+  // the entry first fills the hole: refuse now, before anything is written, instead of failing half-way.
+  if (productId && total > 0) {
+    const main = (await placeBalances(db, organizationId, productId)).find((p) => p.main);
+    const leaving = round4(parts.filter((p) => p.locationId !== main?.locationId).reduce((a, p) => a + p.quantity, 0) + direct);
+    if (main && leaving > main.quantity + received + 1e-6) {
+      throw new StockError(`Le stock de « ${main.name} » était en dessous de zéro : cet achat le remet d'abord à niveau. Répartissez moins, ou corrigez d'abord le stock.`);
+    }
+  }
 }
 
 /**
