@@ -79,6 +79,8 @@ export interface MovementRow {
   reference: string | null;
   notes: string | null;
   user: string | null;
+  /** Name of the storage place this line touched. */
+  place: string | null;
   /** True when a person may cancel this line from the screen. */
   cancellable: boolean;
   cancelled: boolean;
@@ -97,12 +99,13 @@ export async function listMovements(
   const kind = f.kind ?? "";
   const r = await db.execute<Record<string, string | null>>(sql`
     SELECT m.id, m.type, p.id AS product_id, p.name AS product, u.code AS unit, m.quantity, m.total_cost,
-           m.occurred_at, m.reference, m.notes, us.name AS user_name, count(*) OVER() AS total, m.source_type,
+           m.occurred_at, m.reference, m.notes, us.name AS user_name, pl.name AS place, count(*) OVER() AS total, m.source_type,
            EXISTS (SELECT 1 FROM stock_movements r WHERE r.reverses_movement_id = m.id) AS reversed
     FROM stock_movements m
     JOIN products p ON p.id = m.product_id
     JOIN units u ON u.id = p.stock_unit_id
     LEFT JOIN users us ON us.id = m.user_id
+    LEFT JOIN locations pl ON pl.id = m.location_id
     WHERE m.organization_id = ${orgId}
       AND (${f.productId ?? null}::uuid IS NULL OR m.product_id = ${f.productId ?? null}::uuid)
       AND (${kind} = ''
@@ -116,9 +119,9 @@ export async function listMovements(
     total: num(r.rows[0]?.total),
     rows: r.rows.map((m) => ({
       id: m.id!, type: m.type!, productId: m.product_id!, product: m.product!, unit: m.unit!, quantity: num(m.quantity),
-      totalCost: num(m.total_cost), at: new Date(m.occurred_at!), reference: m.reference, notes: m.notes, user: m.user_name,
+      totalCost: num(m.total_cost), at: new Date(m.occurred_at!), reference: m.reference, notes: m.notes, user: m.user_name, place: m.place,
       cancelled: String(m.reversed) === "true" || String(m.reversed) === "t",
-      cancellable: m.type !== "REVERSAL" && ["MANUAL", "WASTE", "COUNT", "OPENING"].includes(m.source_type ?? "") && !(String(m.reversed) === "true" || String(m.reversed) === "t"),
+      cancellable: m.type !== "REVERSAL" && ["MANUAL", "WASTE", "COUNT", "OPENING", "TRANSFER"].includes(m.source_type ?? "") && !(String(m.reversed) === "true" || String(m.reversed) === "t"),
     })),
   };
 }

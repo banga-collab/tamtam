@@ -50,7 +50,6 @@ export default async function SalairesPage({ searchParams }: PageProps<"/salaire
     });
 
   const gross = rows.reduce((s, r) => s + r.slip.baseAmount, 0);
-  const paidTotal = rows.filter((r) => r.paid).reduce((s, r) => s + r.slip.netPaid, 0);
   const toPay = rows.filter((r) => !r.paid).reduce((s, r) => s + r.slip.netPaid, 0);
   const advTotal = openAdv.reduce((s, a) => s + Number(a.amount), 0);
   const isCurrent = ym(month) === ym(now);

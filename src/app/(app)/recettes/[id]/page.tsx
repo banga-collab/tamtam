@@ -51,7 +51,7 @@ export default async function RecipePage({ params }: PageProps<"/recettes/[id]">
 
   return (
     <div className="animate-rise">
-      <Link href="/recettes" className="mb-4 inline-flex h-9 items-center gap-1.5 text-[14px] text-muted hover:text-ink"><ArrowLeft className="size-4" /> Retour aux recettes</Link>
+      <Link href="/recettes" className="mb-4 inline-flex h-11 items-center gap-1.5 text-[14px] text-muted hover:text-ink"><ArrowLeft className="size-4" /> Retour aux recettes</Link>
       <PageHeader
         title={r.name}
         description={r.isSub ? "Préparation utilisée dans d'autres recettes" : <>{r.category}{!r.isActive && <Badge className="ml-2">Retiré de la carte</Badge>}</>}

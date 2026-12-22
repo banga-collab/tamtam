@@ -1,4 +1,5 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
+import { ActionButton } from "@/components/ui/panel-form";
 import { inputCls } from "@/components/ui/styles";
 import { cn } from "@/lib/cn";
 import { PageForm } from "@/components/ui/page-form";
@@ -6,7 +7,7 @@ import { Card, CardHeader, PageHeader } from "@/components/ui/primitives";
 import { categories, expenseCategories, locations } from "@/db/schema";
 import { DEFAULT_RATES, ratesFrom, type PayrollRates } from "@/domain/payroll";
 import { getContext } from "@/server/context";
-import { saveIdentity, savePayrollRates } from "./actions";
+import { removeLocation, saveIdentity, savePayrollRates } from "./actions";
 import { AddItem, RenameItem, StartReal } from "./settings-ui";
 
 export const metadata = { title: "Paramètres" };
@@ -23,7 +24,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/paramet
   const sp = await searchParams;
   const { db, org, resto, permissions } = await getContext("settings");
   const [locs, cats, ecats] = await Promise.all([
-    db.select().from(locations).where(eq(locations.organizationId, org.id)).orderBy(asc(locations.createdAt)),
+    db.select().from(locations).where(and(eq(locations.organizationId, org.id), eq(locations.isActive, true))).orderBy(asc(locations.createdAt)),
     db.select().from(categories).where(eq(categories.organizationId, org.id)).orderBy(asc(categories.sortOrder)),
     db.select().from(expenseCategories).where(eq(expenseCategories.organizationId, org.id)).orderBy(asc(expenseCategories.sortOrder)),
   ]);
@@ -33,7 +34,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/paramet
       <CardHeader title={title} hint={hint} action={<AddItem kind={kind} title={addTitle} />} />
       <ul className="border-t border-line">
         {items.map((i) => (
-          <li key={i.id} className="flex items-center justify-between gap-2 border-b border-line/70 px-5 py-1.5 text-[15px] last:border-0">{i.name}<RenameItem kind={kind} id={i.id} name={i.name} /></li>
+          <li key={i.id} className="flex items-center justify-between gap-2 border-b border-line/70 px-5 py-1.5 text-[15px] last:border-0"><span className="min-w-0 flex-1">{i.name}</span><RenameItem kind={kind} id={i.id} name={i.name} />
+            {kind === "location" && items.length > 1 && <ActionButton action={removeLocation.bind(null, i.id)} label="Retirer" confirm="Retirer ce lieu ?" variant="ghost" />}</li>
         ))}
       </ul>
     </Card>

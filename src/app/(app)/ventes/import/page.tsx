@@ -10,7 +10,7 @@ export default async function ImportSalesPage() {
   await getContext("sales");
   return (
     <div className="animate-rise">
-      <Link href="/ventes" className="mb-4 inline-flex h-9 items-center gap-1.5 text-[14px] text-muted hover:text-ink"><ArrowLeft className="size-4" /> Retour aux ventes</Link>
+      <Link href="/ventes" className="mb-4 inline-flex h-11 items-center gap-1.5 text-[14px] text-muted hover:text-ink"><ArrowLeft className="size-4" /> Retour aux ventes</Link>
       <PageHeader title="Importer des ventes" description="Pour charger d'un coup les ventes d'une journée ou d'une période." />
       <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
         <Card><ImportForm /></Card>

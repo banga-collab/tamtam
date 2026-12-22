@@ -17,7 +17,7 @@ export default async function CountPage({ params }: PageProps<"/inventaires/[id]
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { db, org } = await getContext("stock");
-  const head = await db.execute<Record<string, string | null>>(sql`SELECT * FROM inventory_counts WHERE id = ${id} AND organization_id = ${org.id}`);
+  const head = await db.execute<Record<string, string | null>>(sql`SELECT c.*, CASE WHEN c.one_location THEN l.name END AS place FROM inventory_counts c LEFT JOIN locations l ON l.id = c.location_id WHERE c.id = ${id} AND c.organization_id = ${org.id}`);
   const count = head.rows[0];
   if (!count) notFound();
   const r = await db.execute<Record<string, string | null>>(sql`
@@ -31,9 +31,9 @@ export default async function CountPage({ params }: PageProps<"/inventaires/[id]
 
   return (
     <div className="animate-rise">
-      <Link href="/inventaires" className="mb-4 inline-flex h-9 items-center gap-1.5 text-[14px] text-muted hover:text-ink"><ArrowLeft className="size-4" /> Retour aux inventaires</Link>
-      <PageHeader title={`Inventaire du ${dateShort(new Date(count.created_at!))}`}
-        description={open ? "Écrivez ce que vous comptez. Laissez vide ce que vous n'avez pas compté : cela ne changera rien." : <>Écart total par rapport au stock attendu : <b className={cn("num font-medium", gap < 0 ? "text-bad" : "text-ink")}>{mad(gap, { sign: true })}</b></>}
+      <Link href="/inventaires" className="mb-4 inline-flex h-11 items-center gap-1.5 text-[14px] text-muted hover:text-ink"><ArrowLeft className="size-4" /> Retour aux inventaires</Link>
+      <PageHeader title={`Inventaire du ${dateShort(new Date(count.created_at!))}${count.place ? ` · ${count.place}` : ""}`}
+        description={open ? (count.place ? `Comptez seulement ce qui est dans « ${count.place} ». ` : "") + "Écrivez ce que vous comptez. Laissez vide ce que vous n'avez pas compté : cela ne changera rien." : <>Écart total par rapport au stock attendu : <b className={cn("num font-medium", gap < 0 ? "text-bad" : "text-ink")}>{mad(gap, { sign: true })}</b></>}
         actions={<Badge tone={open ? "accent" : "ok"}>{open ? "En cours" : "Validé"}</Badge>} />
       <PageForm action={saveCount} submit="Enregistrer et continuer plus tard" hidden={{ countId: id }} readOnly={!open}
         secondary={<Button type="submit" name="finish" value="1" variant="secondary">Valider l'inventaire</Button>}>

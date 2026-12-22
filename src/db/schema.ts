@@ -134,6 +134,8 @@ export const locations = pgTable(
     restaurantId: uuid("restaurant_id").notNull().references(() => restaurants.id),
     name: text("name").notNull(),
     kind: text("kind").notNull().default("STORAGE"), // STORAGE | COLD_ROOM | FREEZER | BAR | KITCHEN
+    /** false = removed from the lists. Its history stays. */
+    isActive: boolean("is_active").notNull().default(true),
     ...timestamps,
   },
   (t) => [index("locations_restaurant_idx").on(t.restaurantId)],

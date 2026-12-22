@@ -8,7 +8,7 @@ import * as s from "@/db/schema";
 import { loadBook, menuItemCost, recordSale } from "../operations";
 import { StockError } from "../stock";
 import { expiringLots, gapReport, orderSuggestions, priceChanges } from "../stock-insights";
-import { loadProduct, receiveStock, type Actor } from "../stock-ops";
+import { loadProduct, type Actor } from "../stock-ops";
 import { cancelProduction, directPurchase, keepPreparationInStock, MARKET_SUPPLIER, produce, quickCount } from "../stock-plus";
 
 let db: Database;

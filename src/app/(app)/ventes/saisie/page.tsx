@@ -21,7 +21,7 @@ export default async function EnterSalesPage({ searchParams }: PageProps<"/vente
   const cats = [...new Set(menu.map((m) => m.menuCategory))];
   return (
     <div className="animate-rise">
-      <Link href={`/ventes?d=${day}`} className="mb-4 inline-flex h-9 items-center gap-1.5 text-[14px] text-muted hover:text-ink"><ArrowLeft className="size-4" /> Retour aux ventes</Link>
+      <Link href={`/ventes?d=${day}`} className="mb-4 inline-flex h-11 items-center gap-1.5 text-[14px] text-muted hover:text-ink"><ArrowLeft className="size-4" /> Retour aux ventes</Link>
       <PageHeader title="Saisir des ventes" description="Indiquez combien de chaque article a été vendu. Les ingrédients sortent du stock tout seuls." />
       {menu.length === 0 ? (
         <Card><Empty title="La carte est vide" text="Ajoutez d'abord vos plats." action={<LinkButton href="/recettes" variant="primary">Aller aux recettes</LinkButton>} /></Card>

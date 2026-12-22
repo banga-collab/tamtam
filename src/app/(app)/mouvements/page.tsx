@@ -75,15 +75,15 @@ export default async function MouvementsPage({ searchParams }: PageProps<"/mouve
                           <Link href={`/produits/${m.productId}`} className="truncate text-[15px] font-medium hover:underline">{m.product}</Link>
                           <Badge tone={meta.tone}>{meta.label}</Badge>{m.cancelled && <Badge tone="warn">Annulé</Badge>}
                         </div>
-                        {(m.notes || m.reference || m.user) && (
-                          <div className="truncate font-sans text-[13.5px] text-muted">{[m.notes || m.reference, m.user].filter(Boolean).join(" · ")}</div>
+                        {(m.notes || m.reference || m.user || m.place) && (
+                          <div className="truncate font-sans text-[13.5px] text-muted">{[m.place, m.notes || m.reference, m.user].filter(Boolean).join(" · ")}</div>
                         )}
                       </div>
                       <div className="shrink-0 text-right">
                         <div className={cn("num text-[15px] font-semibold", m.quantity > 0 ? "text-ok" : "text-ink")}>{m.quantity > 0 ? "+" : "−"}{qty(Math.abs(m.quantity), m.unit)}</div>
                         <div className="num text-[13px] text-muted">{mad(Math.abs(m.totalCost))}</div>
                       </div>
-                      {m.cancellable && <ActionButton action={undoMovement.bind(null, m.id)} label="Annuler" confirm="Annuler ?" variant="ghost" />}
+                      {m.cancellable && <ActionButton action={undoMovement.bind(null, m.id)} label="Annuler" confirm="Annuler ?" variant="ghost" size="md" />}
                     </li>
                   );
                 })}

@@ -44,7 +44,7 @@ export default async function ProductPage({ params }: PageProps<"/produits/[id]"
 
   return (
     <div className="animate-rise">
-      <Link href="/produits" className="mb-4 inline-flex h-9 items-center gap-1.5 text-[14px] text-muted hover:text-ink">
+      <Link href="/produits" className="mb-4 inline-flex h-11 items-center gap-1.5 text-[14px] text-muted hover:text-ink">
         <ArrowLeft className="size-4" /> Retour au stock
       </Link>
 
@@ -110,7 +110,7 @@ export default async function ProductPage({ params }: PageProps<"/produits/[id]"
       <Card>
         <div className="flex items-center justify-between px-7 pb-3 pt-6">
           <h2 className="text-[18px] font-semibold">Historique</h2>
-          {total > moves.length && <Link href={`/mouvements?p=${p.id}`} className="text-[14px] text-accent-ink underline underline-offset-2">Tout voir ({total})</Link>}
+          {total > moves.length && <Link href={`/mouvements?p=${p.id}`} className="inline-flex h-11 items-center text-[14px] text-accent-ink underline underline-offset-2">Tout voir ({total})</Link>}
         </div>
         {moves.length === 0 ? (
           <Empty title="Aucun mouvement" text="Les entrées et sorties de ce produit apparaîtront ici." />
@@ -126,12 +126,12 @@ export default async function ProductPage({ params }: PageProps<"/produits/[id]"
                   </div>
                   <div className="min-w-0 flex-1">
                     <Badge tone={meta.tone}>{meta.label}</Badge>{m.cancelled && <Badge tone="warn" className="ml-1.5">Annulé</Badge>}
-                    {(m.notes || m.reference) && <div className="mt-0.5 truncate text-[14px] text-muted">{m.notes || m.reference}</div>}
+                    {(m.notes || m.reference || m.place) && <div className="mt-0.5 truncate text-[14px] text-muted">{[m.place, m.notes || m.reference].filter(Boolean).join(" · ")}</div>}
                   </div>
                   <div className={cn("num shrink-0 text-right text-[16px] font-semibold", m.quantity > 0 ? "text-ok" : "text-ink")}>
                     {m.quantity > 0 ? "+" : "−"}{qty(Math.abs(m.quantity), m.unit)}
                   </div>
-                  {m.cancellable && <ActionButton action={undoMovement.bind(null, m.id)} label="Annuler" confirm="Annuler cette saisie ?" variant="ghost" />}
+                  {m.cancellable && <ActionButton action={undoMovement.bind(null, m.id)} label="Annuler" confirm="Annuler cette saisie ?" variant="ghost" size="md" />}
                 </li>
               );
             })}

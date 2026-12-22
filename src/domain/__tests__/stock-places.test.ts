@@ -8,7 +8,7 @@ import * as s from "@/db/schema";
 import { StockError } from "../stock";
 import { cancelMovement, loadProduct, receiveStock, removeStock, type Actor } from "../stock-ops";
 import { quickCount } from "../stock-plus";
-import { checkSplit, placeBalances, splitReceived, transferStock } from "../stock-places";
+import { checkSplit, listPlaces, placeBalances, removePlace, splitReceived, transferStock } from "../stock-places";
 
 let db: Database;
 let actor: Actor;
@@ -94,5 +94,27 @@ describe("stock places", () => {
     await transferStock(db, actor, { productId: meat, fromLocationId: froid, toLocationId: cuisine, quantity: full });
     await cancelMovement(db, actor, entry.id);
     expect(await at()).toEqual(before);
+  });
+
+  it("a wrong transfer can be cancelled: both sides come back", async () => {
+    const before = await at();
+    const [out] = await transferStock(db, actor, { productId: meat, fromLocationId: froid, toLocationId: frigo, quantity: 1_000 });
+    await cancelMovement(db, actor, out.id);
+    expect(await at()).toEqual(before);
+    await expect(cancelMovement(db, actor, out.id)).rejects.toThrow(StockError); // not twice
+  });
+
+  it("a place is removed only when it is empty and not a main place; its history stays", async () => {
+    const mk = await db.insert(s.locations).values({ organizationId: actor.organizationId, restaurantId: actor.restaurantId, name: "Cave" }).returning();
+    const cave = mk[0].id;
+    await transferStock(db, actor, { productId: meat, fromLocationId: froid, toLocationId: cave, quantity: 500 });
+    await expect(removePlace(db, actor.organizationId, cave)).rejects.toThrow(/contient encore/);
+    await expect(removePlace(db, actor.organizationId, cuisine)).rejects.toThrow(/contient encore|lieu principal/);
+    await transferStock(db, actor, { productId: meat, fromLocationId: cave, toLocationId: froid, quantity: 500 });
+    await removePlace(db, actor.organizationId, cave);
+    expect((await listPlaces(db, actor.organizationId)).map((p) => p.name)).not.toContain("Cave");
+    expect((await placeBalances(db, actor.organizationId, meat)).map((p) => p.name)).not.toContain("Cave");
+    const kept = await db.select({ id: s.stockMovements.id }).from(s.stockMovements).where(eq(s.stockMovements.locationId, cave));
+    expect(kept.length).toBe(2);
   });
 });

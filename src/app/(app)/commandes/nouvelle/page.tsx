@@ -47,7 +47,7 @@ export default async function NewOrderPage({ searchParams }: PageProps<"/command
 
   return (
     <div className="animate-rise">
-      <Link href="/commandes" className="mb-4 inline-flex h-9 items-center gap-1.5 text-[14px] text-muted hover:text-ink"><ArrowLeft className="size-4" /> Retour aux commandes</Link>
+      <Link href="/commandes" className="mb-4 inline-flex h-11 items-center gap-1.5 text-[14px] text-muted hover:text-ink"><ArrowLeft className="size-4" /> Retour aux commandes</Link>
       <PageHeader title="Nouvelle commande" description="Choisissez le fournisseur, puis indiquez les colis à commander." />
       {!supplier ? (
         <Card><Empty title="Aucun fournisseur" text="Ajoutez d'abord un fournisseur." /></Card>

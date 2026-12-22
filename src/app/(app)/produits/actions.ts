@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { auditLogs, categories, locations, products, suppliers, units } from "@/db/schema";
@@ -131,7 +131,7 @@ export async function createProduct(_: FormState, form: FormData): Promise<FormS
     if (!sup) return { ok: false, message: "Fournisseur inconnu.", values: formObject(form, NUMERIC) };
   }
   const [unit] = await db.select().from(units).where(eq(units.code, d.measure));
-  const [loc] = await db.select().from(locations).where(eq(locations.restaurantId, resto.id)).limit(1);
+  const [loc] = await db.select().from(locations).where(and(eq(locations.restaurantId, resto.id), eq(locations.isActive, true))).orderBy(asc(locations.createdAt)).limit(1);
   const big = displayUnit(d.measure).factor; // kg → g, L → ml
   const factor = d.perPack * big;
 
@@ -207,8 +207,8 @@ export async function undoMovement(movementId: string): Promise<FormState> {
   const { db, org, resto, user } = await getContext("stock");
   try {
     const rev = await cancelMovement(db, { organizationId: org.id, restaurantId: resto.id, userId: user.id }, movementId);
-    await db.insert(auditLogs).values({ organizationId: org.id, userId: user.id, action: "stock.cancel", entityType: "stock_movement", entityId: rev.id, data: { cancelled: movementId } });
-    refresh(rev.productId);
+    await db.insert(auditLogs).values({ organizationId: org.id, userId: user.id, action: "stock.cancel", entityType: "stock_movement", entityId: rev!.id, data: { cancelled: movementId } });
+    refresh(rev!.productId);
     revalidatePath("/pertes");
     return { ok: true, message: "Saisie annulée. Le stock est revenu comme avant." };
   } catch (e) {

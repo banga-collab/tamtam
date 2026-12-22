@@ -99,7 +99,7 @@ export async function keepPreparationInStock(
   }
   const [unit] = await db.select().from(s.units).where(eq(s.units.code, BASE_UNIT[input.unit])).orderBy(asc(s.units.createdAt));
   if (!unit) throw new StockError("Unité inconnue");
-  const [loc] = await db.select().from(s.locations).where(eq(s.locations.organizationId, actor.organizationId)).orderBy(asc(s.locations.createdAt));
+  const [loc] = await db.select().from(s.locations).where(and(eq(s.locations.organizationId, actor.organizationId), eq(s.locations.isActive, true))).orderBy(asc(s.locations.createdAt));
   if (!loc) throw new StockError("Créez d'abord un lieu de stockage");
   return db.transaction(async (tx) => {
     let [cat] = await tx.select().from(s.categories).where(and(eq(s.categories.organizationId, actor.organizationId), eq(s.categories.key, "PREPARATIONS")));

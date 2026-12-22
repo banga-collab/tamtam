@@ -51,7 +51,7 @@ export default async function OrderPage({ params }: PageProps<"/commandes/[id]">
 
   return (
     <div className="animate-rise">
-      <Link href="/commandes" className="mb-4 inline-flex h-9 items-center gap-1.5 text-[14px] text-muted hover:text-ink print:hidden"><ArrowLeft className="size-4" /> Retour aux commandes</Link>
+      <Link href="/commandes" className="mb-4 inline-flex h-11 items-center gap-1.5 text-[14px] text-muted hover:text-ink print:hidden"><ArrowLeft className="size-4" /> Retour aux commandes</Link>
       <PageHeader
         title={`Commande ${o.number}`}
         description={<>{resto.name} → <b className="font-medium text-ink">{o.supplier}</b>{o.contact_name ? ` (${o.contact_name}${o.phone ? `, ${o.phone}` : ""})` : ""} · {dateShort(new Date(o.created_at!))}{o.expected ? ` · livraison prévue le ${dateShort(o.expected)}` : ""}</>}

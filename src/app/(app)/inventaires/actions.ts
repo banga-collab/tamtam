@@ -17,9 +17,11 @@ export async function newCount(_: FormState, form: FormData): Promise<FormState>
     const [c] = await db.select().from(categories).where(and(eq(categories.id, categoryId), eq(categories.organizationId, org.id)));
     if (!c) return refused(null, "Famille inconnue.");
   }
+  const placeId = String(form.get("placeId") ?? "");
+  if (placeId && !/^[0-9a-f-]{36}$/i.test(placeId)) return refused(null, "Lieu inconnu.");
   let id: string;
   try {
-    id = (await startCount(db, { organizationId: org.id, restaurantId: resto.id, userId: user.id }, categoryId || undefined)).id;
+    id = (await startCount(db, { organizationId: org.id, restaurantId: resto.id, userId: user.id }, categoryId || undefined, undefined, placeId || undefined)).id;
   } catch (e) {
     if (e instanceof StockError) return refused(null, e.message);
     throw e;

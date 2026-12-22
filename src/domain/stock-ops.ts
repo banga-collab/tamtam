@@ -108,7 +108,7 @@ export async function adjustToCount(
 }
 
 /** Movements a person entered by hand. Only these can be cancelled from the screen. */
-const CANCELLABLE_SOURCES = ["MANUAL", "WASTE", "COUNT", "OPENING"];
+const CANCELLABLE_SOURCES = ["MANUAL", "WASTE", "COUNT", "OPENING", "TRANSFER"];
 
 /**
  * Annuler une saisie : écrit le mouvement inverse (l'historique reste intact).
@@ -122,27 +122,31 @@ export async function cancelMovement(db: Database, actor: Actor, movementId: str
   if (!CANCELLABLE_SOURCES.includes(m.sourceType ?? "")) {
     throw new StockError("Ce mouvement vient d'une vente, d'une livraison ou d'un inventaire : annulez-le depuis sa page.");
   }
+  // One entry taken from several places, or the two sides of a transfer, are several lines: cancel them together.
+  const twins = await db.select().from(stockMovements).where(sql`${stockMovements.productId} = ${m.productId} AND ${stockMovements.type} = ${m.type} AND ${stockMovements.id} <> ${m.id}
+    AND ${stockMovements.occurredAt} = ${m.occurredAt.toISOString()}::timestamptz
+    AND ${stockMovements.sourceType} = ${m.sourceType} AND ${stockMovements.sourceId} IS NOT DISTINCT FROM ${m.sourceId}::uuid
+    AND NOT EXISTS (SELECT 1 FROM stock_movements r WHERE r.reverses_movement_id = ${stockMovements.id})`);
+  const group = [m, ...twins];
   const p = await loadProduct(db, actor.organizationId, m.productId);
-  if (p.quantity - Number(m.quantity) < -1e-9) {
+  if (p.quantity - group.reduce((a, x) => a + Number(x.quantity), 0) < -1e-9) {
     throw new StockError("Impossible d'annuler : une partie de ce stock a déjà été utilisée.");
   }
-  // An entry can only be taken back from the place it went into: if it was moved since, that place would go below zero.
-  if (Number(m.quantity) > 0) {
+  // What came into a place can only be taken back from that place: if it was moved or used since, it would go below zero.
+  for (const x of group) {
+    if (!(Number(x.quantity) > 0)) continue;
     const [here] = await db.select({ q: stockBalances.quantity, name: locations.name }).from(stockBalances)
       .innerJoin(locations, eq(locations.id, stockBalances.locationId))
-      .where(and(eq(stockBalances.productId, m.productId), eq(stockBalances.locationId, m.locationId)));
-    if (Number(here?.q ?? 0) - Number(m.quantity) < -1e-9) {
+      .where(and(eq(stockBalances.productId, x.productId), eq(stockBalances.locationId, x.locationId)));
+    if (Number(here?.q ?? 0) - Number(x.quantity) < -1e-9) {
       throw new StockError(`Impossible d'annuler : ce stock n'est plus dans « ${here?.name ?? "ce lieu"} ». Remettez-le d'abord avec « Déplacer ».`);
     }
   }
-  const rev = await reverseMovement(db, movementId, actor.userId, "Saisie annulée");
-  // One entry taken from several places is several lines: cancel them together.
-  const twins = await db.execute<{ id: string }>(sql`
-    SELECT x.id FROM stock_movements x
-    WHERE x.product_id = ${m.productId} AND x.type = ${m.type} AND x.id <> ${m.id} AND x.occurred_at = ${m.occurredAt.toISOString()}::timestamptz
-      AND x.source_type = ${m.sourceType} AND x.source_id IS NOT DISTINCT FROM ${m.sourceId}::uuid
-      AND NOT EXISTS (SELECT 1 FROM stock_movements r WHERE r.reverses_movement_id = x.id)`);
-  for (const t of twins.rows) await reverseMovement(db, t.id, actor.userId, "Saisie annulée");
+  let rev = null;
+  for (const x of group) {
+    const r = await reverseMovement(db, x.id, actor.userId, m.type === "STOCK_TRANSFER" ? "Déplacement annulé" : "Saisie annulée");
+    rev ??= r;
+  }
   if (m.sourceType === "WASTE" && m.sourceId) await db.delete(wasteRecords).where(eq(wasteRecords.id, m.sourceId));
   return rev;
 }

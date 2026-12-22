@@ -13,6 +13,10 @@ const eslintConfig = defineConfig([
       "react-hooks/refs": "off",
       "react-hooks/set-state-in-effect": "off",
       "react-hooks/purity": "off",
+      // Dish photos come from the database through /photo/[id], already resized: next/image would add nothing.
+      "@next/next/no-img-element": "off",
+      // "_name" marks a value left out on purpose (rest destructuring).
+      "@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_", varsIgnorePattern: "^_", destructuredArrayIgnorePattern: "^_" }],
     },
   },
   // Override default ignores of eslint-config-next.

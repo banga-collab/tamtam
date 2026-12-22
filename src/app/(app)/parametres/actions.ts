@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { auditLogs, categories, expenseCategories, locations, organizations, restaurants } from "@/db/schema";
+import { StockError } from "@/domain/stock";
+import { removePlace } from "@/domain/stock-places";
 import { clearBusinessData } from "@/domain/operations";
 import { DEFAULT_RATES, type PayrollRates } from "@/domain/payroll";
 import { getContext } from "@/server/context";
@@ -64,6 +66,20 @@ export async function renameListItem(_: FormState, form: FormData): Promise<Form
   await db.insert(auditLogs).values({ organizationId: org.id, userId: user.id, action: `settings.rename_${kind}`, entityType: kind, entityId: id, data: { name } });
   refreshAll();
   return { ok: true, message: "Renommé." };
+}
+
+/** Retirer un lieu de stockage vide. Son historique reste. */
+export async function removeLocation(id: string): Promise<FormState> {
+  const { db, org, user } = await getContext("settings");
+  try {
+    const place = await removePlace(db, org.id, id);
+    await db.insert(auditLogs).values({ organizationId: org.id, userId: user.id, action: "settings.remove_location", entityType: "location", entityId: id, data: { name: place.name } });
+    refreshAll();
+    return { ok: true, message: `« ${place.name} » retiré.` };
+  } catch (e) {
+    if (e instanceof StockError) return { ok: false, message: e.message };
+    throw e;
+  }
 }
 
 const rate = (max: number) => z.coerce.number({ message: "Nombre invalide" }).min(0, "Nombre invalide").max(max, "Valeur trop élevée");

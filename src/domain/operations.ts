@@ -236,7 +236,7 @@ export async function cancelSale(db: Database, actor: Actor, saleId: string) {
 /** Start a count sheet: one line per product, with the quantity the software expects. */
 export async function startCount(db: Database, actor: Actor, categoryId?: string, productIds?: string[], placeId?: string) {
   if (placeId) {
-    const [l] = await db.select({ id: s.locations.id }).from(s.locations).where(and(eq(s.locations.id, placeId), eq(s.locations.organizationId, actor.organizationId)));
+    const [l] = await db.select({ id: s.locations.id }).from(s.locations).where(and(eq(s.locations.id, placeId), eq(s.locations.organizationId, actor.organizationId), eq(s.locations.isActive, true)));
     if (!l) throw new StockError("Lieu de stockage introuvable");
   }
   // With a place, the expected quantity is what that place holds, not the whole stock.
