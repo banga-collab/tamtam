@@ -43,6 +43,8 @@ export interface MovementInput {
   notes?: string;
   sourceType?: string;
   sourceId?: string;
+  /** Take the quantity from this place only. By default a way out follows the stock to the other places. */
+  exact?: boolean;
 }
 
 export class StockError extends Error {}
@@ -132,11 +134,44 @@ async function applyOne(tx: Tx, m: MovementInput) {
   return movement;
 }
 
+const round4 = (n: number) => Math.round(n * 1e4) / 1e4;
+
+/**
+ * A way out (sale, loss, use, count correction) takes from its own place first,
+ * then from the places that still hold stock. No place goes below zero while
+ * stock remains elsewhere. Transfers, reversals and `exact` movements are left alone.
+ */
+async function applyFollowingStock(tx: Tx, m: MovementInput) {
+  if (!(m.quantity < 0) || m.exact || m.type === "STOCK_TRANSFER" || m.type === "REVERSAL") return applyOne(tx, m);
+  await tx.execute(sql`SELECT id FROM products WHERE id = ${m.productId} FOR UPDATE`);
+  const bal = await tx.select({ loc: stockBalances.locationId, q: stockBalances.quantity }).from(stockBalances).where(eq(stockBalances.productId, m.productId));
+  const here = Math.max(0, Number(bal.find((b) => b.loc === m.locationId)?.q ?? 0));
+  let need = -m.quantity;
+  const first = Math.min(need, here);
+  need = round4(need - first);
+  const parts: { loc: string; q: number }[] = [];
+  for (const b of bal.filter((x) => x.loc !== m.locationId && Number(x.q) > 0).sort((a, z) => Number(z.q) - Number(a.q))) {
+    if (!(need > 0)) break;
+    const take = Math.min(need, Number(b.q));
+    parts.push({ loc: b.loc, q: round4(take) });
+    need = round4(need - take);
+  }
+  // What no place can cover stays on the movement's own place (the stock is short).
+  const own = round4(first + need);
+  const occurredAt = m.occurredAt ?? new Date();
+  let head = own > 0 || parts.length === 0 ? await applyOne(tx, { ...m, quantity: -own || m.quantity, occurredAt }) : null;
+  for (const p of parts) {
+    const row = await applyOne(tx, { ...m, locationId: p.loc, quantity: -p.q, occurredAt });
+    head ??= row;
+  }
+  return head!;
+}
+
 /** Post one or many movements atomically. All succeed or none do. */
 export async function postMovements(db: Executor, inputs: MovementInput[]) {
   return db.transaction(async (tx) => {
     const out = [];
-    for (const m of inputs) out.push(await applyOne(tx as Tx, m));
+    for (const m of inputs) out.push(await applyFollowingStock(tx as Tx, m));
     return out;
   });
 }

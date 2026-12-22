@@ -61,11 +61,11 @@ export async function directPurchase(
  * Comptage rapide : quelques produits comptés et corrigés en une fois.
  * Recorded as a small validated inventory, so it feeds the gap report.
  */
-export async function quickCount(db: Database, actor: Actor, entries: { productId: string; counted: number }[]) {
+export async function quickCount(db: Database, actor: Actor, entries: { productId: string; counted: number }[], placeId?: string) {
   const list = entries.filter((e) => Number.isFinite(e.counted));
   if (list.length === 0) throw new StockError("Aucune quantité saisie");
   for (const e of list) if (e.counted < 0) throw new StockError("Une quantité comptée ne peut pas être négative");
-  const count = await startCount(db, actor, undefined, list.map((e) => e.productId));
+  const count = await startCount(db, actor, undefined, list.map((e) => e.productId), placeId);
   const items = await db.select().from(s.inventoryCountItems).where(eq(s.inventoryCountItems.inventoryCountId, count.id));
   for (const i of items) {
     const e = list.find((x) => x.productId === i.productId);

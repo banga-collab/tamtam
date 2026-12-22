@@ -64,6 +64,13 @@
       "when": 1797626778297,
       "tag": "0008_omniscient_jubilee",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797952887389,
+      "tag": "0009_damp_sleeper",
+      "breakpoints": true
     }
   ]
 }

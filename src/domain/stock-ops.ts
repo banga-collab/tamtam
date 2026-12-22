@@ -127,6 +127,13 @@ export async function cancelMovement(db: Database, actor: Actor, movementId: str
     throw new StockError("Impossible d'annuler : une partie de ce stock a déjà été utilisée.");
   }
   const rev = await reverseMovement(db, movementId, actor.userId, "Saisie annulée");
+  // One entry taken from several places is several lines: cancel them together.
+  const twins = await db.execute<{ id: string }>(sql`
+    SELECT x.id FROM stock_movements x
+    WHERE x.product_id = ${m.productId} AND x.type = ${m.type} AND x.id <> ${m.id} AND x.occurred_at = ${m.occurredAt.toISOString()}::timestamptz
+      AND x.source_type = ${m.sourceType} AND x.source_id IS NOT DISTINCT FROM ${m.sourceId}::uuid
+      AND NOT EXISTS (SELECT 1 FROM stock_movements r WHERE r.reverses_movement_id = x.id)`);
+  for (const t of twins.rows) await reverseMovement(db, t.id, actor.userId, "Saisie annulée");
   if (m.sourceType === "WASTE" && m.sourceId) await db.delete(wasteRecords).where(eq(wasteRecords.id, m.sourceId));
   return rev;
 }

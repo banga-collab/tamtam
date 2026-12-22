@@ -1,6 +1,6 @@
 "use client";
 
-import { Minus, Plus, Search, X } from "lucide-react";
+import { Minus, Plus, Search, Split, X } from "lucide-react";
 import { useActionState, useEffect, useMemo, useState } from "react";
 import { Toast } from "@/components/ui/form";
 import { inputCls } from "@/components/ui/styles";
@@ -13,6 +13,8 @@ export interface BuyProduct {
   id: string;
   name: string;
   category: string;
+  /** main stock place: what is not split stays there */
+  main: string | null;
   /** kg, L or pièces */
   unit: string;
   /** stock units in one display unit (1000 for kg / L) */
@@ -24,7 +26,8 @@ export interface BuyProduct {
   datable: boolean;
 }
 
-interface Line { id: string; qty: string; total: string; expiry: string }
+interface Line { id: string; qty: string; total: string; expiry: string; open: boolean; parts: Record<string, string>; direct: string }
+interface Place { id: string; name: string }
 
 const fold = (t: string) => t.toLowerCase().replace(/œ/g, "oe").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const num = (v: string) => Number(v.replace(/\s/g, "").replace(",", "."));
@@ -32,7 +35,7 @@ const money = (v: number) => v.toLocaleString("fr-FR", { minimumFractionDigits: 
 const chip = (on: boolean) => cn("h-12 shrink-0 rounded-xl border px-4 text-[15px] font-medium", on ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 active:bg-subtle");
 const PAY = [["CASH", "Espèces"], ["CARD", "Carte"], ["TRANSFER", "Virement"], ["CHEQUE", "Chèque"]] as const;
 
-export function QuickPurchase({ products, suppliers }: { products: BuyProduct[]; suppliers: { id: string; name: string }[] }) {
+export function QuickPurchase({ products, suppliers, places }: { products: BuyProduct[]; suppliers: { id: string; name: string }[]; places: Place[] }) {
   const [supplier, setSupplier] = useState("");
   const [cat, setCat] = useState("");
   const [q, setQ] = useState("");
@@ -47,13 +50,20 @@ export function QuickPurchase({ products, suppliers }: { products: BuyProduct[];
   const cats = useMemo(() => [...new Set(products.map((p) => p.category))], [products]);
   const shown = products.filter((p) => (!cat || p.category === cat) && (!q || fold(p.name).includes(fold(q))));
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
-  const add = (p: BuyProduct) => setLines((ls) => (ls.some((l) => l.id === p.id) ? ls : [...ls, { id: p.id, qty: "", total: "", expiry: p.expiry ?? "" }]));
+  const add = (p: BuyProduct) => setLines((ls) => (ls.some((l) => l.id === p.id) ? ls : [...ls, { id: p.id, qty: "", total: "", expiry: p.expiry ?? "", open: false, parts: {}, direct: "" }]));
   const patch = (id: string, v: Partial<Line>) => setLines((ls) => ls.map((l) => (l.id === id ? { ...l, ...v } : l)));
   const step = (l: Line, d: number) => patch(l.id, { qty: String(Math.max(0, Math.round(((num(l.qty) || 0) + d) * 100) / 100)).replace(".", ",") });
+  const val = (v: string) => (v.trim() === "" ? 0 : num(v));
+  /** Quantity sent away from the main place, in display units; NaN when a box is not a number. */
+  const placed = (l: Line) => (l.open ? Object.values(l.parts).reduce((a, v) => a + val(v), 0) + val(l.direct) : 0);
+  const left = (l: Line) => Math.round(((num(l.qty) || 0) - placed(l)) * 1000) / 1000;
+  const badSplit = lines.some((l) => l.open && (!Number.isFinite(placed(l)) || left(l) < 0 || Object.values(l.parts).some((v) => val(v) < 0) || val(l.direct) < 0));
   const total = lines.reduce((a, l) => a + (Number.isFinite(num(l.total)) ? num(l.total) : 0), 0);
   const payload = JSON.stringify({
     supplierId: supplier, paymentMethod: pay,
-    lines: lines.map((l) => ({ productId: l.id, quantity: l.qty === "" ? "x" : String(num(l.qty) * byId.get(l.id)!.factor), total: l.total === "" ? "x" : l.total, expiryDate: l.expiry })),
+    lines: lines.map((l) => ({ productId: l.id, quantity: l.qty === "" ? "x" : String(num(l.qty) * byId.get(l.id)!.factor), total: l.total === "" ? "x" : l.total, expiryDate: l.expiry,
+      split: l.open ? Object.entries(l.parts).filter(([, v]) => val(v) > 0).map(([locationId, v]) => ({ locationId, quantity: String(val(v) * byId.get(l.id)!.factor) })) : [],
+      direct: l.open && val(l.direct) > 0 ? String(val(l.direct) * byId.get(l.id)!.factor) : "0" })),
   });
 
   return (
@@ -114,6 +124,35 @@ export function QuickPurchase({ products, suppliers }: { products: BuyProduct[];
                         placeholder={p.usual > 0 && num(l.qty) > 0 ? `≈ ${money(p.usual * num(l.qty))}` : "0,00"} aria-label={`Prix payé pour ${p.name}`} className={cn(inputCls, "num h-12 min-w-0 text-right text-[18px]")} />
                       <span className="w-12 shrink-0 text-[14px] text-muted">MAD</span>
                     </label>
+                    {places.length > 1 && (
+                      <div className="mt-2">
+                        <button type="button" aria-expanded={l.open} onClick={() => patch(l.id, { open: !l.open })}
+                          className={cn("flex h-11 w-full items-center justify-center gap-2 rounded-xl border text-[14.5px] font-medium", l.open ? "border-accent bg-accent-soft text-accent-ink" : "border-line text-ink-2 active:bg-subtle")}>
+                          <Split className="size-4" /> {l.open ? "Ne pas répartir" : "Répartir entre les lieux"}
+                        </button>
+                        {l.open && (
+                          <div className="mt-2 space-y-1.5 rounded-xl bg-subtle/70 p-2.5">
+                            {places.filter((pl) => pl.id !== p.main).map((pl) => (
+                              <label key={pl.id} className="flex items-center gap-2">
+                                <span className="min-w-0 flex-1 truncate text-[14.5px]">{pl.name}</span>
+                                <input value={l.parts[pl.id] ?? ""} onChange={(e) => patch(l.id, { parts: { ...l.parts, [pl.id]: e.target.value } })} inputMode="decimal" placeholder="0" aria-label={`${p.name} pour ${pl.name} (${p.unit})`} className={cn(inputCls, "num h-11 w-24 text-right text-[16px]")} />
+                                <span className="w-12 shrink-0 text-[14px] text-muted">{p.unit}</span>
+                              </label>
+                            ))}
+                            <label className="flex items-center gap-2">
+                              <span className="min-w-0 flex-1 text-[14.5px]">Consommé tout de suite</span>
+                              <input value={l.direct} onChange={(e) => patch(l.id, { direct: e.target.value })} inputMode="decimal" placeholder="0" aria-label={`${p.name} consommé tout de suite (${p.unit})`} className={cn(inputCls, "num h-11 w-24 text-right text-[16px]")} />
+                              <span className="w-12 shrink-0 text-[14px] text-muted">{p.unit}</span>
+                            </label>
+                            <p role="status" className={cn("flex items-center justify-between gap-2 border-t border-line pt-2 text-[14.5px]", left(l) < 0 || !Number.isFinite(left(l)) ? "font-medium text-bad" : "text-ink-2")}>
+                              {left(l) < 0 || !Number.isFinite(left(l))
+                                ? <span>Vous répartissez plus que la quantité achetée.</span>
+                                : <><span>Reste dans « {places.find((pl) => pl.id === p.main)?.name ?? "lieu principal"} »</span><b className="num">{String(left(l)).replace(".", ",")} {p.unit}</b></>}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    )}
                     {p.datable && (
                       <label className="mt-2 flex items-center gap-2">
                         <span className="w-24 shrink-0 text-[14px] text-muted">À utiliser avant</span>
@@ -131,7 +170,7 @@ export function QuickPurchase({ products, suppliers }: { products: BuyProduct[];
             </div>
             <div className="flex items-baseline justify-between"><span className="text-[15px] text-muted">Total payé</span><span className="num text-[24px] font-semibold">{money(total)} MAD</span></div>
             {state && !state.ok && <p role="alert" className="rounded-lg bg-bad-soft px-3.5 py-2.5 text-[14px] text-bad">{state.message}</p>}
-            <Button type="submit" variant="primary" disabled={pending || lines.length === 0} className="h-14 w-full text-[17px]">{pending ? "Enregistrement…" : "Enregistrer l'achat"}</Button>
+            <Button type="submit" variant="primary" disabled={pending || lines.length === 0 || badSplit} className="h-14 w-full text-[17px]">{pending ? "Enregistrement…" : "Enregistrer l'achat"}</Button>
           </div>
         </Card>
       </form>

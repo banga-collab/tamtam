@@ -6,6 +6,7 @@ import { z } from "zod";
 import { auditLogs, categories, locations, products, suppliers, units } from "@/db/schema";
 import { postMovements, StockError } from "@/domain/stock";
 import { adjustToCount, cancelMovement, displayUnit, loadProduct, receiveStock, removeStock } from "@/domain/stock-ops";
+import { setMainPlace, transferStock } from "@/domain/stock-places";
 import { purchasePriceToStockCost } from "@/domain/units";
 import { formObject } from "@/lib/forms";
 import { getContext } from "@/server/context";
@@ -214,4 +215,42 @@ export async function undoMovement(movementId: string): Promise<FormState> {
     if (e instanceof StockError) return { ok: false, message: e.message };
     throw e;
   }
+}
+
+/* ── Lieux de stockage : déplacer, lieu principal ── */
+const MoveSchema = z.object({
+  productId: z.string().uuid(),
+  from: z.string({ message: "Choisissez le lieu de départ" }).uuid("Choisissez le lieu de départ"),
+  to: z.string({ message: "Choisissez le lieu d'arrivée" }).uuid("Choisissez le lieu d'arrivée"),
+  quantity: amount().positive("Indiquez la quantité"),
+});
+
+export async function moveStock(_: FormState, form: FormData): Promise<FormState> {
+  const { db, org, resto, user } = await getContext("stock");
+  const p = MoveSchema.safeParse(formObject(form, NUMERIC));
+  if (!p.success) return fail(form, p.error.issues);
+  if (p.data.from === p.data.to) return { ok: false, message: "Vérifiez les champs signalés.", errors: { to: "Choisissez un autre lieu que le départ" }, values: formObject(form, NUMERIC) };
+  return run(form, async () => {
+    const prod = await loadProduct(db, org.id, p.data.productId);
+    const du = displayUnit(prod.unit);
+    const [m] = await transferStock(db, { organizationId: org.id, restaurantId: resto.id, userId: user.id }, {
+      productId: prod.id, fromLocationId: p.data.from, toLocationId: p.data.to, quantity: p.data.quantity * du.factor,
+    });
+    await db.insert(auditLogs).values({ organizationId: org.id, userId: user.id, action: "stock.transfer", entityType: "stock_movement", entityId: m.id, data: p.data });
+    refresh(p.data.productId);
+    return `${String(p.data.quantity).replace(".", ",")} ${du.label} déplacé${du.label === "pièces" && p.data.quantity > 1 ? "es" : ""}.`;
+  });
+}
+
+export async function changeMainPlace(productId: string, locationId: string): Promise<FormState> {
+  const { db, org, user } = await getContext("stock");
+  try {
+    await setMainPlace(db, org.id, productId, locationId);
+  } catch (e) {
+    if (e instanceof StockError) return { ok: false, message: e.message };
+    throw e;
+  }
+  await db.insert(auditLogs).values({ organizationId: org.id, userId: user.id, action: "product.main_place", entityType: "product", entityId: productId, data: { locationId } });
+  refresh(productId);
+  return { ok: true, message: "Lieu principal changé." };
 }

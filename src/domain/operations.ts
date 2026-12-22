@@ -234,9 +234,15 @@ export async function cancelSale(db: Database, actor: Actor, saleId: string) {
 /* ───────────── Full inventory count ───────────── */
 
 /** Start a count sheet: one line per product, with the quantity the software expects. */
-export async function startCount(db: Database, actor: Actor, categoryId?: string, productIds?: string[]) {
+export async function startCount(db: Database, actor: Actor, categoryId?: string, productIds?: string[], placeId?: string) {
+  if (placeId) {
+    const [l] = await db.select({ id: s.locations.id }).from(s.locations).where(and(eq(s.locations.id, placeId), eq(s.locations.organizationId, actor.organizationId)));
+    if (!l) throw new StockError("Lieu de stockage introuvable");
+  }
+  // With a place, the expected quantity is what that place holds, not the whole stock.
   const rows = await db.execute<{ id: string; loc: string | null; qty: string }>(sql`
-    SELECT p.id, p.default_location_id AS loc, COALESCE((SELECT SUM(b.quantity) FROM stock_balances b WHERE b.product_id = p.id), 0) AS qty
+    SELECT p.id, COALESCE(${placeId ?? null}::uuid, p.default_location_id) AS loc,
+      COALESCE((SELECT SUM(b.quantity) FROM stock_balances b WHERE b.product_id = p.id AND (${placeId ?? null}::uuid IS NULL OR b.location_id = ${placeId ?? null}::uuid)), 0) AS qty
     FROM products p
     WHERE p.organization_id = ${actor.organizationId} AND p.is_active
       AND (${categoryId ?? null}::uuid IS NULL OR p.category_id = ${categoryId ?? null}::uuid)`);
@@ -244,7 +250,7 @@ export async function startCount(db: Database, actor: Actor, categoryId?: string
   if (list.length === 0) throw new StockError("Aucun produit à compter");
   return db.transaction(async (tx) => {
     const [count] = await tx.insert(s.inventoryCounts).values({
-      organizationId: actor.organizationId, restaurantId: actor.restaurantId, locationId: list[0].loc!, categoryId, startedBy: actor.userId,
+      organizationId: actor.organizationId, restaurantId: actor.restaurantId, locationId: list[0].loc!, categoryId, oneLocation: !!placeId, startedBy: actor.userId,
     }).returning();
     await tx.insert(s.inventoryCountItems).values(list.map((r) => ({ inventoryCountId: count.id, productId: r.id, expectedQuantity: r.qty })));
     return count;
@@ -262,8 +268,10 @@ export async function approveCount(db: Database, actor: Actor, countId: string) 
   const items = await db.select().from(s.inventoryCountItems).where(eq(s.inventoryCountItems.inventoryCountId, count.id));
   const counted = items.filter((i) => i.countedQuantity !== null);
   if (counted.length === 0) throw new StockError("Aucune quantité saisie");
+  const place = count.oneLocation ? count.locationId : null;
   const current = await db.execute<{ id: string; loc: string; qty: string }>(sql`
-    SELECT p.id, p.default_location_id AS loc, COALESCE((SELECT SUM(b.quantity) FROM stock_balances b WHERE b.product_id = p.id), 0) AS qty
+    SELECT p.id, COALESCE(${place}::uuid, p.default_location_id) AS loc,
+      COALESCE((SELECT SUM(b.quantity) FROM stock_balances b WHERE b.product_id = p.id AND (${place}::uuid IS NULL OR b.location_id = ${place}::uuid)), 0) AS qty
     FROM products p WHERE p.organization_id = ${actor.organizationId}`);
   const now = new Map(current.rows.map((r) => [r.id, r]));
   const moves: MovementInput[] = [];
@@ -273,7 +281,7 @@ export async function approveCount(db: Database, actor: Actor, countId: string) 
     const diff = round4(Number(i.countedQuantity) - Number(cur.qty));
     if (diff === 0) continue;
     moves.push({
-      ...actor, productId: i.productId, locationId: cur.loc, type: "INVENTORY_ADJUSTMENT", quantity: diff,
+      ...actor, productId: i.productId, locationId: cur.loc, type: "INVENTORY_ADJUSTMENT", quantity: diff, exact: !!place,
       reference: "Inventaire", notes: i.discrepancyReason ?? undefined, sourceType: "COUNT_SHEET", sourceId: count.id,
     });
   }

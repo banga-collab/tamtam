@@ -579,6 +579,8 @@ export const inventoryCounts = pgTable("inventory_counts", {
   restaurantId: uuid("restaurant_id").notNull().references(() => restaurants.id),
   locationId: uuid("location_id").notNull().references(() => locations.id),
   categoryId: uuid("category_id").references(() => categories.id), // partial count
+  /** True when only the stock of `locationId` was counted (chambre froide seule…). */
+  oneLocation: boolean("one_location").notNull().default(false),
   status: countStatus("status").notNull().default("IN_PROGRESS"),
   startedBy: uuid("started_by").references(() => users.id),
   approvedBy: uuid("approved_by").references(() => users.id),

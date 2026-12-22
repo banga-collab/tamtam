@@ -35,6 +35,7 @@ const G: [RegExp, Guide][] = [
     goal: "Tout savoir sur un produit : stock, prix, mouvements.",
     steps: [
       "Lisez le stock actuel et sa valeur en haut.",
+      "Regardez « Où est le stock » et touchez « Déplacer » pour changer de lieu.",
       "Touchez « Modifier » pour changer le nom, l'unité ou le stock minimum.",
       "Descendez pour voir chaque entrée et chaque sortie.",
     ],
@@ -56,9 +57,10 @@ const G: [RegExp, Guide][] = [
       "Choisissez où vous avez acheté, en haut.",
       "Touchez chaque produit acheté.",
       "Tapez la quantité et le prix payé.",
+      "Touchez « Répartir entre les lieux » si une part va ailleurs ou est consommée tout de suite.",
       "Choisissez le paiement, puis touchez « Enregistrer l'achat ».",
     ],
-    tip: "Le stock monte tout de suite et le prix moyen du produit se met à jour.",
+    tip: "Ce que vous ne répartissez pas reste dans le lieu principal du produit.",
   }],
   [/^\/comptage\/produits/, {
     goal: "Choisir les produits à compter chaque soir.",
@@ -71,6 +73,7 @@ const G: [RegExp, Guide][] = [
   [/^\/comptage/, {
     goal: "Compter les produits importants pour corriger le stock.",
     steps: [
+      "Choisissez « Tout le stock » ou un seul lieu, en haut.",
       "Comptez ce qu'il y a vraiment sur l'étagère.",
       "Tapez la quantité de chaque produit compté.",
       "Laissez vide ce que vous n'avez pas compté.",

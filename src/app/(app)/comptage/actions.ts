@@ -24,9 +24,11 @@ export async function saveQuickCount(_: FormState, form: FormData): Promise<Form
     entries.push({ productId: p.id, counted: v * displayUnit(p.unit).factor });
   }
   if (entries.length === 0) return refused(null, "Écrivez au moins une quantité.");
+  const lieu = String(form.get("lieu") ?? "");
+  const placeId = /^[0-9a-f-]{36}$/i.test(lieu) ? lieu : undefined;
   let id: string;
   try {
-    const r = await quickCount(db, { organizationId: org.id, restaurantId: resto.id, userId: user.id }, entries);
+    const r = await quickCount(db, { organizationId: org.id, restaurantId: resto.id, userId: user.id }, entries, placeId);
     id = r.countId;
     await db.insert(auditLogs).values({ organizationId: org.id, userId: user.id, action: "count.quick", entityType: "inventory_count", entityId: id, data: { counted: r.counted, adjusted: r.adjusted } });
   } catch (e) {
@@ -34,7 +36,7 @@ export async function saveQuickCount(_: FormState, form: FormData): Promise<Form
     throw e;
   }
   for (const p of ["/comptage", "/ecarts", "/produits", "/mouvements", "/inventaires", "/"]) revalidatePath(p);
-  redirect(`/comptage?fait=${id}`);
+  redirect(`/comptage?fait=${id}${placeId ? `&lieu=${placeId}` : ""}`);
 }
 
 /** Choix des produits du comptage rapide : cases k_<productId>. */

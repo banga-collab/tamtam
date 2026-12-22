@@ -1,0 +1,1 @@
+ALTER TABLE "inventory_counts" ADD COLUMN "one_location" boolean DEFAULT false NOT NULL;

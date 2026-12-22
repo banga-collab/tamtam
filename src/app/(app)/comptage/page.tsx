@@ -3,7 +3,9 @@ import { Settings2 } from "lucide-react";
 import { inputCls } from "@/components/ui/styles";
 import { PageForm } from "@/components/ui/page-form";
 import { Card, Empty, LinkButton, PageHeader } from "@/components/ui/primitives";
+import Link from "next/link";
 import { displayUnit } from "@/domain/stock-ops";
+import { listPlaces } from "@/domain/stock-places";
 import { cn } from "@/lib/cn";
 import { mad, n } from "@/lib/format";
 import { getContext } from "@/server/context";
@@ -14,6 +16,9 @@ export const metadata = { title: "Comptage rapide" };
 export default async function QuickCountPage({ searchParams }: PageProps<"/comptage">) {
   const sp = await searchParams;
   const { db, org } = await getContext("stock");
+  const places = await listPlaces(db, org.id);
+  const lieu = typeof sp.lieu === "string" ? places.find((x) => x.id === sp.lieu) : undefined;
+  const chip = (on: boolean) => cn("inline-flex h-12 shrink-0 items-center rounded-xl border px-4 text-[15px] font-medium", on ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2 active:bg-subtle");
   const r = await db.execute<Record<string, string | null>>(sql`
     SELECT p.id, p.name, u.code AS unit, c.name AS category,
       (SELECT max(k.approved_at) FROM inventory_count_items i JOIN inventory_counts k ON k.id = i.inventory_count_id
@@ -36,6 +41,14 @@ export default async function QuickCountPage({ searchParams }: PageProps<"/compt
     <div className="animate-rise">
       <PageHeader title="Comptage rapide" description="Comptez les produits importants, chaque soir si possible. Laissez vide ce que vous n'avez pas compté."
         actions={<LinkButton href="/comptage/produits"><Settings2 className="size-4" /> Choisir les produits</LinkButton>} />
+
+      {places.length > 1 && (
+        <nav aria-label="Lieu à compter" className="mb-4 flex gap-2 overflow-x-auto pb-1">
+          <Link href="/comptage" aria-current={!lieu ? "true" : undefined} className={chip(!lieu)}>Tout le stock</Link>
+          {places.map((x) => <Link key={x.id} href={`/comptage?lieu=${x.id}`} aria-current={lieu?.id === x.id ? "true" : undefined} className={chip(lieu?.id === x.id)}>{x.name}</Link>)}
+        </nav>
+      )}
+      {lieu && <p className="mb-4 rounded-xl bg-accent-soft px-4 py-3 text-[15px] text-accent-ink">Vous comptez seulement <b>{lieu.name}</b>. Écrivez ce qu'il y a dans ce lieu, pas le stock total.</p>}
 
       {done && done.rows.length > 0 && (() => {
         const gaps = done.rows.map((x) => ({ name: x.name!, avg_cost: x.avg_cost, du: displayUnit(x.unit!), diff: Number(x.counted_quantity) - Number(x.expected_quantity) }));
@@ -62,7 +75,7 @@ export default async function QuickCountPage({ searchParams }: PageProps<"/compt
       {r.rows.length === 0 ? (
         <Card><Empty title="Aucun produit choisi" text="Choisissez les produits chers ou sensibles à compter souvent : café, viande, fromage, huile…" action={<LinkButton href="/comptage/produits" variant="primary">Choisir les produits</LinkButton>} /></Card>
       ) : (
-        <PageForm action={saveQuickCount} submit="Enregistrer le comptage">
+        <PageForm action={saveQuickCount} submit="Enregistrer le comptage" hidden={lieu ? { lieu: lieu.id } : undefined}>
           <Card className="overflow-hidden">
             <ul>
               {r.rows.map((p) => {
