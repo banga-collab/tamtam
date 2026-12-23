@@ -24,13 +24,24 @@ const G: [RegExp, Guide][] = [
   [/^\/scanner/, {
     goal: "Faire entrer, sortir ou déplacer du stock en scannant.",
     steps: [
-      "Choisissez « Entrée » si la marchandise arrive, « Sortie » si elle est utilisée.",
-      "Pour changer un produit de lieu : « Déplacer », scannez le lieu de départ, le lieu d'arrivée, puis les produits.",
-      "Pour savoir où est un produit : « Voir », puis scannez-le. Sa fiche s'ouvre.",
-      "Pas de code-barres ? Choisissez le produit dans la liste, puis « + 1 ».",
-      "Vérifiez la liste, puis touchez le bouton orange en bas.",
+      "Touchez ce que vous faites : « Ça arrive », « C'est utilisé », « Ça change de lieu » ou « Voir un produit ».",
+      "Pour changer de lieu : touchez le lieu de départ, puis le lieu d'arrivée. Vous pouvez aussi scanner leurs étiquettes.",
+      "Scannez chaque produit. Un scan compte un pack ou une pièce.",
+      "Pas de code-barres ? Touchez « Sans code-barres », puis le produit.",
+      "Vérifiez la liste, puis touchez le grand bouton orange.",
+      "« Code mal lu » : le lecteur s'est trompé d'un chiffre. Scannez encore.",
     ],
     tip: "Les étiquettes des lieux et des produits s'impriment avec le bouton « Étiquettes ».",
+  }],
+  [/^\/deplacer/, {
+    goal: "Changer un produit de lieu, sans scanner.",
+    steps: [
+      "Touchez le produit. Tapez son nom pour le trouver plus vite.",
+      "Touchez le lieu d'où il part : la quantité sur place est écrite dessous.",
+      "Touchez le lieu où il va, puis indiquez la quantité. « Tout » déplace tout.",
+      "Touchez le grand bouton « Déplacer ».",
+    ],
+    tip: "Le stock total ne change pas : seul le lieu change.",
   }],
   [/^\/etiquettes/, {
     goal: "Imprimer un code-barres pour chaque produit et chaque lieu.",

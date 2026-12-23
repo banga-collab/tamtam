@@ -2,7 +2,7 @@ import { TouchKeypad } from "@/components/ui/touch-keypad";
 import { PageGuide } from "@/components/shell/page-guide";
 import { Sidebar } from "@/components/shell/sidebar";
 import { Topbar, type TopbarAlert } from "@/components/shell/topbar";
-import { MODULES } from "@/domain/permissions";
+import { MODULES, roleLabel } from "@/domain/permissions";
 import { qty } from "@/lib/format";
 import { getContext } from "@/server/context";
 import { stockOverview } from "@/server/dashboard";
@@ -27,7 +27,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     <div className="flex min-h-screen">
       <Sidebar productName={org.productName} restaurantName={resto.name} allowed={allowed} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar userName={user.name} roleName={role?.name ?? ""} alerts={alerts} />
+        <Topbar userName={user.name} roleName={roleLabel(role)} alerts={alerts} />
         {org.isDemo && (
           <p className="flex items-center gap-2 bg-warn-soft px-5 py-1.5 text-[14px] text-warn md:px-10 print:hidden">
             <span aria-hidden className="size-2 shrink-0 rounded-full bg-warn" />

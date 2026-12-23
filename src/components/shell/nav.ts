@@ -64,7 +64,7 @@ export const NAV: { section: string; folded?: boolean; items: NavItem[] }[] = [
     items: [
       { label: "Charges", href: "/charges", icon: Receipt, module: "finance" },
       { label: "Salaires", href: "/salaires", icon: Users, module: "payroll" },
-      { label: "Direction", href: "/direction", icon: Crown, module: "reports" },
+      { label: "Direction", href: "/direction", icon: Crown, module: "direction" },
       { label: "Rapports", href: "/rapports", icon: BarChart3, module: "reports" },
     ],
   },

@@ -19,7 +19,7 @@ const asRange = (p: Period) => ({ key: "today" as const, label: p.label, from: p
 export default async function DirectionPage({ searchParams }: PageProps<"/direction">) {
   const period = parsePeriod(await searchParams);
   const before = previousPeriod(period);
-  const { db, org } = await getContext("reports");
+  const { db, org } = await getContext("direction");
 
   const [days, prevDays, stats, prevStats, sellers, charges, stock] = await Promise.all([
     dailyFinance(db, org.id, period.from, period.to), dailyFinance(db, org.id, before.from, before.to),

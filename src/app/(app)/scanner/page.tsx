@@ -24,9 +24,11 @@ export default async function ScannerPage() {
     .where(and(eq(locations.organizationId, org.id), eq(locations.isActive, true))).orderBy(asc(locations.name));
   return (
     <>
-      <Link href="/produits" className="mb-3 inline-flex h-11 items-center gap-1.5 text-[15px] text-muted hover:text-ink"><ArrowLeft className="size-4" /> Retour au stock</Link>
-      <PageHeader title="Scanner" description="Scannez ce qui arrive, ce qui sort ou ce qui change de lieu : le stock se met à jour en un geste."
-        actions={<Link href="/etiquettes" className="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-surface px-5 text-[15px] font-semibold active:bg-subtle"><Tags className="size-4" /> Étiquettes</Link>} />
+      <PageHeader title="Scanner" description="Dites ce que vous faites, puis scannez."
+        actions={<>
+          <Link href="/etiquettes" className="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-surface px-5 text-[15px] font-semibold active:bg-subtle"><Tags className="size-4" /> Étiquettes</Link>
+          <Link href="/produits" className="inline-flex h-11 items-center gap-1.5 rounded-full border border-line bg-surface px-5 text-[15px] font-semibold active:bg-subtle"><ArrowLeft className="size-4" /> Retour au stock</Link>
+        </>} />
       <ScanScreen
         places={places}
         products={prods.map((p) => {

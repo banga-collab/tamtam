@@ -123,8 +123,12 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
   // What the waiter is changing in the open order: article → quantity. Saved only by « Confirmer ».
   const [draft, setDraft] = useState<Map<string, number>>(new Map());
   const [orderError, setOrderError] = useState<string | null>(null);
+  // The list of articles to add, inside the order window.
+  const [addOpen, setAddOpen] = useState(false);
+  const [addFind, setAddFind] = useState("");
+  const [addCat, setAddCat] = useState(cats[0] ?? "");
   const showOrder = (o: PendingOrder | null) => {
-    setOpenOrder(o); setOrderError(null);
+    setOpenOrder(o); setOrderError(null); setAddOpen(false); setAddFind("");
     const d = new Map<string, number>();
     if (o) for (const l of o.lines) if (byIdRef.current.has(l.menuItemId)) d.set(l.menuItemId, (d.get(l.menuItemId) ?? 0) + l.quantity);
     setDraft(d);
@@ -365,7 +369,7 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
       {/* Tablet order: the waiter checks it with the customer, changes it if needed, then confirms. */}
       {openOrder && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-ink/30 p-3" role="dialog" aria-modal aria-label="Commande de la tablette">
-          <div className="max-h-full w-full max-w-[520px] overflow-y-auto rounded-2xl border border-line bg-canvas p-4 shadow-pop">
+          <div className={cn("max-h-full w-full overflow-y-auto rounded-2xl border border-line bg-canvas p-4 shadow-pop", addOpen ? "max-w-[980px]" : "max-w-[520px]")}>
             <div className="mb-3 flex items-start justify-between gap-3">
               <div>
                 <p className={cn("text-[14px] font-semibold", openOrder.confirmed ? "text-ok" : "text-accent")}>{openOrder.confirmed ? "Commande en cours" : "Commande de la tablette · à confirmer"}</p>
@@ -373,7 +377,9 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
               </div>
               <button type="button" aria-label="Fermer" onClick={() => showOrder(null)} className="grid size-12 shrink-0 place-items-center rounded-xl border border-line bg-surface active:bg-subtle"><X className="size-5" /></button>
             </div>
-            <ul className="mb-2 rounded-xl border border-line bg-surface">
+            <div className={cn(addOpen && "md:grid md:grid-cols-2 md:items-start md:gap-4")}>
+            <div>
+            <ul className="mb-2 max-h-[34dvh] overflow-y-auto rounded-xl border border-line bg-surface">
               {draftLines.length === 0 && <li className="px-4 py-5 text-center text-[15px] text-muted">Plus aucun article. Ajoutez-en un, ou refusez la commande.</li>}
               {draftLines.map(({ item, quantity }) => (
                 <li key={item.id} className="flex items-center gap-2 border-b border-line/70 px-3 py-2 last:border-0">
@@ -385,12 +391,9 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
               ))}
             </ul>
             {openOrder.lines.some((l) => !byId.has(l.menuItemId)) && <p className="mb-2 px-1 text-[14px] text-bad">Un article commandé n'est plus à la carte : il a été retiré.</p>}
-            <select aria-label="Ajouter un article à la commande" value="" onChange={(e) => { if (e.target.value) draftQty(e.target.value, 1); }} className="mb-3 h-14 w-full rounded-xl border border-line bg-surface px-3 text-[16px]">
-              <option value="">+ Ajouter un article…</option>
-              {[...new Set(items.map((i) => i.category))].map((c) => (
-                <optgroup key={c} label={c}>{items.filter((i) => i.category === c).map((i) => <option key={i.id} value={i.id}>{i.name} · {money(i.price)}</option>)}</optgroup>
-              ))}
-            </select>
+            <button type="button" aria-expanded={addOpen} onClick={() => setAddOpen((v) => !v)} className="mb-3 flex h-14 w-full items-center justify-center gap-2 rounded-xl border border-line bg-surface text-[16px] font-semibold active:bg-subtle">
+              {addOpen ? <X className="size-5" /> : <Plus className="size-5" />} {addOpen ? "Fermer la liste des articles" : "Ajouter un article"}
+            </button>
             <p className="mb-3 flex items-baseline justify-between px-1"><span className="text-muted">Total{draftChanged ? " après modification" : ""}</span><span className="num text-[28px] font-semibold">{money(draftTotal)} MAD</span></p>
             {orderError && <p role="alert" className="mb-3 rounded-xl bg-bad-soft px-4 py-3 text-[15px] text-bad">{orderError}</p>}
             <div className="grid grid-cols-[1fr_2fr] gap-2">
@@ -403,6 +406,28 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
             </div>
             <button type="button" onClick={() => editOrder(openOrder)} className="mt-3 flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-fill text-[16px] font-semibold active:bg-fill-strong"><Pencil className="size-5" /> Ajouter des articles depuis le menu</button>
             {openOrder.confirmed && !draftChanged && <button type="button" onClick={() => printSlips([openOrder])} className="mt-3 flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-fill text-[16px] font-semibold active:bg-fill-strong"><Printer className="size-5" /> Imprimer le bon de commande</button>}
+            </div>
+            {addOpen && (
+              <div className="mb-3 rounded-xl border border-line bg-surface p-2.5 md:mb-0">
+                <label className="mb-2 flex h-12 items-center gap-2 rounded-xl bg-fill px-3"><Search className="size-5 shrink-0 text-muted" />
+                  <input value={addFind} onChange={(e) => setAddFind(e.target.value)} placeholder="Chercher un article" aria-label="Chercher un article à ajouter" className="h-full min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-faint" />
+                </label>
+                {!addFind.trim() && (
+                  <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1">
+                    {cats.map((c) => <button type="button" key={c} aria-pressed={addCat === c} onClick={() => setAddCat(c)} className={cn("h-11 shrink-0 rounded-full px-4 text-[14px] font-semibold", addCat === c ? "bg-night text-white" : "bg-fill active:bg-fill-strong")}>{c}</button>)}
+                  </div>
+                )}
+                <div className="grid max-h-[250px] grid-cols-2 gap-1.5 overflow-y-auto md:max-h-[52dvh]">
+                  {(addFind.trim() ? items.filter((i) => plain(i.name).includes(plain(addFind.trim()))) : items.filter((i) => i.category === addCat)).map((i) => (
+                    <button type="button" key={i.id} onClick={() => draftQty(i.id, 1)} className={cn("flex min-h-14 items-center gap-2 rounded-xl px-3 py-1.5 text-left active:bg-fill-strong", draft.has(i.id) ? "bg-accent-soft" : "bg-fill")}>
+                      <span className="min-w-0 flex-1"><span className="line-clamp-2 text-[15px] font-medium leading-tight">{i.name}</span><span className="num text-[13px] text-muted">{money(i.price)}</span></span>
+                      {draft.has(i.id) ? <span className="num grid size-8 shrink-0 place-items-center rounded-full bg-accent text-[15px] font-bold text-white">{draft.get(i.id)}</span> : <Plus className="size-5 shrink-0 text-muted" />}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            </div>
           </div>
         </div>
       )}

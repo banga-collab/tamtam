@@ -3,8 +3,6 @@
 import Link from "next/link";
 import { Bell, Search } from "lucide-react";
 import { useEffect, useState } from "react";
-import { LogOut } from "lucide-react";
-import { logout } from "@/app/connexion/actions";
 import { cn } from "@/lib/cn";
 
 export interface TopbarAlert {
@@ -66,16 +64,13 @@ export function Topbar({ userName, roleName, alerts }: { userName: string; roleN
       </div>
 
       <div className="flex items-center gap-2.5 pl-1">
-        <span className="brand grid size-11 place-items-center rounded-full text-[15px] font-bold">{initials}</span>
-        <span className="hidden leading-tight sm:block">
-          <span className="block text-[15px] font-semibold">{userName}</span>
-          <span className="block text-[13px] text-muted">{roleName}</span>
-        </span>
-        <form action={logout}>
-          <button type="submit" aria-label="Se déconnecter" title="Se déconnecter" className="grid size-11 place-items-center rounded-full text-muted hover:bg-fill hover:text-ink">
-            <LogOut className="size-5" />
-          </button>
-        </form>
+        <Link href="/profil" aria-label={`Profil : ${roleName}. Changer de profil`} className="flex items-center gap-2.5 rounded-full py-0.5 pl-0.5 pr-3 hover:bg-fill active:bg-fill">
+          <span className="brand grid size-11 place-items-center rounded-full text-[15px] font-bold">{initials}</span>
+          <span className="hidden leading-tight sm:block">
+            <span className="block text-[15px] font-semibold">{roleName}</span>
+            <span className="block text-[13px] text-muted">{userName} · changer</span>
+          </span>
+        </Link>
       </div>
       {open && <button aria-hidden tabIndex={-1} className="fixed inset-0 -z-10 cursor-default" onClick={() => setOpen(false)} />}
     </header>
