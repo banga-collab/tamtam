@@ -318,6 +318,8 @@ const G: [RegExp, Guide][] = [
       "Touchez « Encaisser », puis espèces ou carte.",
       "Une commande de la tablette apparaît en haut : touchez-la, modifiez-la si le client le demande, puis « Confirmer la commande ».",
       "Une commande confirmée passe en vert : touchez-la pour l'encaisser.",
+      "Le client paie plus tard ? Touchez « Garder la commande » : elle reste en haut de l'écran.",
+      "Pour y ajouter un plat : touchez la commande, puis « Ajouter des articles depuis le menu ».",
     ],
     tip: "« Remise » sert aux réductions et aux plats offerts.",
   }],

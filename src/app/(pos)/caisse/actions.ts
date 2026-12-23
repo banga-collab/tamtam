@@ -1,6 +1,6 @@
 "use server";
 
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { auditLogs, customerOrders, menuItems, saleItems, sales } from "@/db/schema";
@@ -175,6 +175,56 @@ export async function confirmOrder(input: unknown): Promise<{ ok: true; order: P
     .where(and(eq(customerOrders.id, p.data.orderId), eq(customerOrders.organizationId, org.id), inArray(customerOrders.status, OPEN))).returning();
   if (!row) return { ok: false, message: "Commande déjà payée ou refusée." };
   await db.insert(auditLogs).values({ organizationId: org.id, userId: user.id, action: "order.confirm", entityType: "customer_order", entityId: row.id, data: { before: before?.lines, after: lines } });
+  return { ok: true, order: toOrder(row) };
+}
+
+const Keep = z.object({
+  /** Given when an open order is changed; absent for a new one. */
+  orderId: z.string().uuid().optional(),
+  orderType: z.enum(["SUR_PLACE", "EMPORTER"]),
+  tableLabel: z.string().trim().max(10).regex(/^[0-9A-Za-z -]*$/).optional(),
+  lines: z.array(z.object({ menuItemId: z.string().uuid(), quantity: z.number().int().min(1).max(50) })).min(1).max(60),
+});
+
+/**
+ * An order taken at the till and kept open: nothing is paid and nothing leaves the stock yet.
+ * The same action saves a change to an open order (more articles, other quantities, another table).
+ */
+export async function keepOrder(input: unknown): Promise<{ ok: true; order: PendingOrder } | { ok: false; message: string }> {
+  const { db, org, resto, user } = await getContext("sales");
+  const p = Keep.safeParse(input);
+  if (!p.success) return { ok: false, message: "Ajoutez au moins un article. Le numéro de table : chiffres ou lettres seulement." };
+  const d = p.data;
+  const wanted = new Map<string, number>();
+  for (const l of d.lines) wanted.set(l.menuItemId, (wanted.get(l.menuItemId) ?? 0) + l.quantity);
+  const menu = await db.select().from(menuItems).where(and(eq(menuItems.organizationId, org.id), inArray(menuItems.id, [...wanted.keys()])));
+  const lines: OrderRow["lines"] = [];
+  let total = 0;
+  for (const [id, quantity] of wanted) {
+    const m = menu.find((x) => x.id === id);
+    if (!m || !m.isActive) return { ok: false, message: "Un article n'est plus à la carte. Retirez-le de la commande." };
+    const unitPrice = Number(m.sellingPrice);
+    total += unitPrice * quantity;
+    lines.push({ menuItemId: m.id, name: m.name, quantity, unitPrice });
+  }
+  const values = { status: "CONFIRMED", orderType: d.orderType, tableLabel: d.orderType === "SUR_PLACE" && d.tableLabel ? d.tableLabel : null, lines, total: String(Math.round(total * 100) / 100) };
+
+  if (d.orderId) {
+    const [row] = await db.update(customerOrders).set({ ...values, updatedAt: new Date() })
+      .where(and(eq(customerOrders.id, d.orderId), eq(customerOrders.organizationId, org.id), inArray(customerOrders.status, OPEN))).returning();
+    if (!row) return { ok: false, message: "Commande déjà payée ou refusée." };
+    await db.insert(auditLogs).values({ organizationId: org.id, userId: user.id, action: "order.change", entityType: "customer_order", entityId: row.id, data: { lines } });
+    return { ok: true, order: toOrder(row) };
+  }
+  const now = new Date();
+  const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const row = await db.transaction(async (tx) => {
+    const [last] = await tx.select({ n: sql<number>`COALESCE(MAX(${customerOrders.number}), 0)::int` }).from(customerOrders)
+      .where(and(eq(customerOrders.organizationId, org.id), gte(customerOrders.createdAt, dayStart)));
+    const [created] = await tx.insert(customerOrders).values({ organizationId: org.id, restaurantId: resto.id, number: last.n + 1, ...values }).returning();
+    return created;
+  });
+  await db.insert(auditLogs).values({ organizationId: org.id, userId: user.id, action: "order.keep", entityType: "customer_order", entityId: row.id, data: { lines } });
   return { ok: true, order: toOrder(row) };
 }
 

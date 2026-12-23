@@ -1,10 +1,10 @@
 "use client";
 
-import { Check, Delete, Minus, Percent, Plus, Printer, Trash2, X, Search } from "lucide-react";
+import { Check, ClipboardList, Delete, Minus, Pencil, Percent, Plus, Printer, Trash2, X, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { cn } from "@/lib/cn";
 import { playSound, unlockSound } from "@/lib/sound";
-import { checkout, confirmOrder, pendingOrders, rejectOrder, type PendingOrder, type Ticket } from "./actions";
+import { checkout, confirmOrder, keepOrder, pendingOrders, rejectOrder, type PendingOrder, type Ticket } from "./actions";
 
 export interface PosItem { id: string; name: string; category: string; price: number; photo: string | null }
 
@@ -76,7 +76,7 @@ function OrderSlips({ orders, restaurant }: { orders: PendingOrder[]; restaurant
     <>
       {orders.map((o) => (
         <div key={o.id} className={cn(paper, "break-after-page")} style={{ width: "72mm" }}>
-          <PaperHead restaurant={restaurant} kind="Commande tablette" number={o.number} at={new Date(o.at)} type={o.orderType} table={o.tableLabel} />
+          <PaperHead restaurant={restaurant} kind="Commande" number={o.number} at={new Date(o.at)} type={o.orderType} table={o.tableLabel} />
           <div className={rule} />
           <ul>{o.lines.map((l, i) => (
             <li key={i} className="flex items-baseline gap-[2mm] border-b border-dotted border-black py-[1.2mm] last:border-0">
@@ -165,6 +165,29 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
       if (autoRef.current) printSlips([r.order]);
     });
   };
+  // An open order put back in the ticket: add or change articles with the menu tiles, then save or cash in.
+  const editOrder = (o: PendingOrder) => {
+    const c = new Map<string, number>();
+    for (const l of o.lines) if (byIdRef.current.has(l.menuItemId)) c.set(l.menuItemId, (c.get(l.menuItemId) ?? 0) + l.quantity);
+    setCart(c); setDisc(null);
+    setOrderType(o.orderType === "EMPORTER" ? "EMPORTER" : "SUR_PLACE");
+    setTable(o.tableLabel ?? "");
+    setOrderId(o.id); setOpenOrder(null); setPaying(false); setError(null); setKeepError(null);
+  };
+  const [keepError, setKeepError] = useState<string | null>(null);
+  const [kept, setKept] = useState<string | null>(null);
+  /** Saves the ticket as an open order (new, or the one being changed) without cashing in. */
+  const keep = () => start(async () => {
+    setKeepError(null);
+    const r = await keepOrder({ orderId: orderId ?? undefined, orderType, tableLabel: table || undefined, lines: [...cart].map(([menuItemId, quantity]) => ({ menuItemId, quantity })) });
+    if (!r.ok) { setKeepError(r.message); return; }
+    seen.current?.add(r.order.id); // ours: no "new order" sound
+    setOrders((os) => (os.some((x) => x.id === r.order.id) ? os.map((x) => (x.id === r.order.id ? r.order : x)) : [...os, r.order]));
+    setKept(`Commande n° ${r.order.number} enregistrée.`);
+    setTimeout(() => setKept(null), 4000);
+    if (autoRef.current) printSlips([r.order]);
+    reset();
+  });
   const takeOrder = (o: PendingOrder) => {
     const c = new Map<string, number>();
     for (const l of o.lines) if (byIdRef.current.has(l.menuItemId)) c.set(l.menuItemId, (c.get(l.menuItemId) ?? 0) + l.quantity);
@@ -179,6 +202,8 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
   const [discText, setDiscText] = useState("");
 
   const lines = [...cart].map(([id, q]) => ({ item: byId.get(id)!, q })).filter((l) => l.item);
+  /** The open order now in the ticket, if any. */
+  const editing = orderId ? orders.find((o) => o.id === orderId) ?? null : null;
   const gross = lines.reduce((a, l) => a + l.item.price * l.q, 0);
   const discount = !disc ? 0 : Math.min(gross, disc.kind === "PERCENT" ? Math.round(gross * disc.value) / 100 : disc.value);
   const total = Math.round((gross - discount) * 100) / 100;
@@ -224,7 +249,7 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
               <button type="button" onClick={() => window.print()} className="flex h-14 items-center justify-center gap-2 rounded-xl border border-line text-[16px] font-medium active:bg-subtle"><Printer className="size-5" /> Imprimer le ticket</button>
               <label className="flex h-12 cursor-pointer items-center justify-center gap-3 text-[15px] text-ink-2">
                 <input type="checkbox" checked={autoPrint} onChange={toggleAutoPrint} className="size-5 accent-[#e8590c]" />
-                Imprimer tout seul les tickets et les commandes de la tablette
+                Imprimer tout seul les tickets et les bons de commande
               </label>
             </div>
           </div>
@@ -242,7 +267,7 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
       <section className="flex min-h-0 min-w-0 flex-col p-3">
         {orders.length > 0 && (
           <div className="mb-3 shrink-0 rounded-2xl border-2 border-accent bg-accent-soft p-2.5" aria-live="polite">
-            <p className="mb-2 px-1 text-[15px] font-semibold text-accent">{orders.length === 1 ? "1 commande de la tablette" : `${orders.length} commandes de la tablette`}</p>
+            <p className="mb-2 px-1 text-[15px] font-semibold text-accent">{orders.length === 1 ? "1 commande en cours" : `${orders.length} commandes en cours`}</p>
             <div className="flex gap-2 overflow-x-auto">
               {orders.map((o) => (
                 <button type="button" key={o.id} onClick={() => showOrder(o)} className={cn("flex h-[76px] shrink-0 flex-col justify-center rounded-xl border bg-surface px-4 text-left active:bg-subtle", o.confirmed ? "border-ok/40" : "border-accent/40")}>
@@ -287,6 +312,12 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
 
       {/* Ticket */}
       <aside className="flex max-h-[46dvh] min-h-0 min-w-0 flex-col border-t border-line bg-surface lg:max-h-none lg:border-l lg:border-t-0" aria-label="Ticket">
+        {editing && (
+          <div className="flex shrink-0 items-center gap-2 bg-accent-soft px-3 py-2 text-[15px] font-semibold text-accent-ink">
+            <Pencil className="size-4 shrink-0" /><span className="min-w-0 flex-1 truncate">Vous modifiez la commande n° {editing.number}</span>
+            <button type="button" onClick={reset} className="h-10 shrink-0 rounded-full bg-surface px-4 text-[14px] font-semibold text-ink active:bg-subtle">Annuler</button>
+          </div>
+        )}
         <div className="flex shrink-0 items-center gap-2 border-b border-line p-3">
           <div role="radiogroup" aria-label="Type de commande" className="grid flex-1 grid-cols-2 gap-1.5">
             {([["SUR_PLACE", "Sur place"], ["EMPORTER", "À emporter"]] as const).map(([k, label]) => (
@@ -322,6 +353,11 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
             {discount > 0 && <button type="button" aria-label="Retirer la remise" onClick={() => setDisc(null)} className="grid size-12 shrink-0 place-items-center rounded-xl border border-line active:bg-subtle"><X className="size-5" /></button>}
           </div>
           <div className="flex items-baseline justify-between px-1"><span className="text-[16px] text-muted">{count} article{count > 1 ? "s" : ""}</span><span className="num text-[32px] font-semibold leading-none">{money(total)} <span className="text-[18px]">MAD</span></span></div>
+          {keepError && <p role="alert" className="rounded-xl bg-bad-soft px-4 py-2.5 text-[15px] text-bad">{keepError}</p>}
+          {kept && <p role="status" className="rounded-xl bg-ok-soft px-4 py-2.5 text-[15px] font-medium text-ok">{kept}</p>}
+          <button type="button" disabled={lines.length === 0 || pending} onClick={keep} className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl border border-line-strong bg-surface text-[17px] font-semibold active:bg-subtle disabled:opacity-40">
+            <ClipboardList className="size-5" /> {editing ? `Enregistrer la commande n° ${editing.number}` : "Garder la commande, payer plus tard"}
+          </button>
           <button type="button" disabled={lines.length === 0} onClick={() => { setPaying(true); setError(null); }} className="h-16 w-full brand rounded-2xl text-[20px] font-bold shadow-[0_12px_24px_-12px_rgb(240_53_106/0.8)] active:opacity-90 disabled:opacity-40">Encaisser</button>
         </div>
       </aside>
@@ -332,7 +368,7 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
           <div className="max-h-full w-full max-w-[520px] overflow-y-auto rounded-2xl border border-line bg-canvas p-4 shadow-pop">
             <div className="mb-3 flex items-start justify-between gap-3">
               <div>
-                <p className={cn("text-[14px] font-semibold", openOrder.confirmed ? "text-ok" : "text-accent")}>{openOrder.confirmed ? "Commande confirmée" : "Commande de la tablette · à confirmer"}</p>
+                <p className={cn("text-[14px] font-semibold", openOrder.confirmed ? "text-ok" : "text-accent")}>{openOrder.confirmed ? "Commande en cours" : "Commande de la tablette · à confirmer"}</p>
                 <p className="text-[24px] font-semibold">n° {openOrder.number} · {openOrder.orderType === "EMPORTER" ? "À emporter" : openOrder.tableLabel ? `Table ${openOrder.tableLabel}` : "Sur place"}</p>
               </div>
               <button type="button" aria-label="Fermer" onClick={() => showOrder(null)} className="grid size-12 shrink-0 place-items-center rounded-xl border border-line bg-surface active:bg-subtle"><X className="size-5" /></button>
@@ -365,6 +401,7 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
                 <button type="button" disabled={pending || draftLines.length === 0} onClick={confirmDraft} className="flex h-16 items-center justify-center gap-2 rounded-2xl bg-night text-[18px] font-bold text-white active:opacity-90 disabled:opacity-40"><Check className="size-5" /> {pending ? "Un instant…" : openOrder.confirmed ? "Confirmer la modification" : "Confirmer la commande"}</button>
               )}
             </div>
+            <button type="button" onClick={() => editOrder(openOrder)} className="mt-3 flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-fill text-[16px] font-semibold active:bg-fill-strong"><Pencil className="size-5" /> Ajouter des articles depuis le menu</button>
             {openOrder.confirmed && !draftChanged && <button type="button" onClick={() => printSlips([openOrder])} className="mt-3 flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-fill text-[16px] font-semibold active:bg-fill-strong"><Printer className="size-5" /> Imprimer le bon de commande</button>}
           </div>
         </div>
