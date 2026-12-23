@@ -8,7 +8,8 @@ import * as s from "@/db/schema";
 import { StockError } from "../stock";
 import { cancelMovement, loadProduct, receiveStock, removeStock, type Actor } from "../stock-ops";
 import { quickCount } from "../stock-plus";
-import { checkSplit, listPlaces, placeBalances, removePlace, splitReceived, transferStock } from "../stock-places";
+import { checkSplit, listPlaces, placeBalances, removePlace, splitReceived, transferMany, transferStock } from "../stock-places";
+import { findByTag, placeTag, productTag, readTag } from "@/lib/tags";
 
 let db: Database;
 let actor: Actor;
@@ -94,6 +95,24 @@ describe("stock places", () => {
     await transferStock(db, actor, { productId: meat, fromLocationId: froid, toLocationId: cuisine, quantity: full });
     await cancelMovement(db, actor, entry.id);
     expect(await at()).toEqual(before);
+  });
+
+  it("scanned products move together, or not at all", async () => {
+    const before = await at();
+    // Two scans of the same product are added up; more than the place holds moves nothing.
+    await expect(transferMany(db, actor, { fromLocationId: froid, toLocationId: frigo, lines: [{ productId: meat, quantity: before["Chambre froide"] }, { productId: meat, quantity: 1 }] })).rejects.toThrow(/Rien n'a été déplacé/);
+    expect(await at()).toEqual(before);
+    await transferMany(db, actor, { fromLocationId: froid, toLocationId: frigo, lines: [{ productId: meat, quantity: 300 }, { productId: meat, quantity: 200 }] });
+    expect(await at()).toEqual({ ...before, "Chambre froide": before["Chambre froide"] - 500, Frigo: before.Frigo + 500 });
+    await transferMany(db, actor, { fromLocationId: frigo, toLocationId: froid, lines: [{ productId: meat, quantity: 500 }] });
+    expect(await at()).toEqual(before);
+  });
+
+  it("a printed label points back to its product or its place", () => {
+    expect(readTag(productTag(meat))).toEqual({ kind: "product", key: meat.slice(0, 8) });
+    expect(readTag(placeTag(froid).toLowerCase())?.kind).toBe("place");
+    expect(findByTag([{ id: cuisine }, { id: froid }], readTag(placeTag(froid))!.key)?.id).toBe(froid);
+    expect(readTag("6111242100992")).toBeNull(); // a manufacturer barcode is never taken for a label
   });
 
   it("a wrong transfer can be cancelled: both sides come back", async () => {

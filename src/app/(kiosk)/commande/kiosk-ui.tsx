@@ -196,7 +196,7 @@ export function KioskMenu({ items }: { items: KioskItem[] }) {
           <Image src="/logo-tamtam.png" alt="" width={180} height={180} className="size-44 rounded-full" />
           <p className={cn(serif, "text-[34px]")} style={{ color: GOLD }}>Merci !</p>
           <p className="text-[22px]">Votre commande <span className="font-semibold">n° {sent}</span> est envoyée.</p>
-          <p className="text-[18px] text-[#6b6355]">Présentez-vous au comptoir pour payer{orderType === "SUR_PLACE" && table ? `, nous vous servons à la table ${table}` : ""}.</p>
+          <p className="text-[18px] text-[#6b6355]">Un serveur la confirme avec vous. Vous payez au comptoir{orderType === "SUR_PLACE" && table ? `, nous vous servons à la table ${table}` : ""}.</p>
           <button type="button" onClick={reset} className="mt-4 h-16 w-full max-w-[360px] rounded-2xl text-[20px] font-semibold text-white" style={{ background: INK }}>Nouvelle commande</button>
         </div>
       )}

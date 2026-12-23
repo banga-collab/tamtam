@@ -92,7 +92,7 @@ export async function checkout(input: unknown): Promise<{ ok: true; ticket: Tick
     }
     if (id && d.orderId) {
       await db.update(customerOrders).set({ status: "PAID", saleId: id, updatedAt: new Date() })
-        .where(and(eq(customerOrders.id, d.orderId), eq(customerOrders.organizationId, org.id), eq(customerOrders.status, "PENDING")));
+        .where(and(eq(customerOrders.id, d.orderId), eq(customerOrders.organizationId, org.id), inArray(customerOrders.status, OPEN)));
     }
     const ticket = id ? await loadTicket(db, org.id, id) : null;
     if (!ticket) return { ok: false, message: "Vente introuvable." };
@@ -118,8 +118,13 @@ export async function voidTicket(saleId: string): Promise<FormState> {
   return { ok: true, message: "Ticket annulé." };
 }
 
+/** An order waits for the waiter (PENDING), then for the payment (CONFIRMED). */
+const OPEN = ["PENDING", "CONFIRMED"];
+
 export interface PendingOrder {
   id: string;
+  /** true once a waiter has checked it with the customer. */
+  confirmed: boolean;
   number: number;
   orderType: string;
   tableLabel: string | null;
@@ -132,15 +137,51 @@ export interface PendingOrder {
 export async function pendingOrders(): Promise<PendingOrder[]> {
   const { db, org } = await getContext("sales");
   const rows = await db.select().from(customerOrders)
-    .where(and(eq(customerOrders.organizationId, org.id), eq(customerOrders.status, "PENDING")))
+    .where(and(eq(customerOrders.organizationId, org.id), inArray(customerOrders.status, OPEN)))
     .orderBy(asc(customerOrders.createdAt)).limit(50);
-  return rows.map((o) => ({ id: o.id, number: o.number, orderType: o.orderType, tableLabel: o.tableLabel, total: Number(o.total), at: o.createdAt.toISOString(), lines: o.lines }));
+  return rows.map(toOrder);
+}
+
+type OrderRow = typeof customerOrders.$inferSelect;
+const toOrder = (o: OrderRow): PendingOrder => ({ id: o.id, confirmed: o.status === "CONFIRMED", number: o.number, orderType: o.orderType, tableLabel: o.tableLabel, total: Number(o.total), at: o.createdAt.toISOString(), lines: o.lines });
+
+const Confirm = z.object({
+  orderId: z.string().uuid(),
+  lines: z.array(z.object({ menuItemId: z.string().uuid(), quantity: z.number().int().min(1).max(50) })).min(1).max(60),
+});
+
+/**
+ * The waiter confirms a tablet order, as sent or after changing it with the customer.
+ * Names and prices are read again from the menu: the screen only says what and how many.
+ */
+export async function confirmOrder(input: unknown): Promise<{ ok: true; order: PendingOrder } | { ok: false; message: string }> {
+  const { db, org, user } = await getContext("sales");
+  const p = Confirm.safeParse(input);
+  if (!p.success) return { ok: false, message: "Gardez au moins un article, ou refusez la commande." };
+  const wanted = new Map<string, number>();
+  for (const l of p.data.lines) wanted.set(l.menuItemId, (wanted.get(l.menuItemId) ?? 0) + l.quantity);
+  const menu = await db.select().from(menuItems).where(and(eq(menuItems.organizationId, org.id), inArray(menuItems.id, [...wanted.keys()])));
+  const lines: OrderRow["lines"] = [];
+  let total = 0;
+  for (const [id, quantity] of wanted) {
+    const m = menu.find((x) => x.id === id);
+    if (!m || !m.isActive) return { ok: false, message: "Un article n'est plus à la carte. Retirez-le de la commande." };
+    const unitPrice = Number(m.sellingPrice);
+    total += unitPrice * quantity;
+    lines.push({ menuItemId: m.id, name: m.name, quantity, unitPrice });
+  }
+  const [before] = await db.select().from(customerOrders).where(and(eq(customerOrders.id, p.data.orderId), eq(customerOrders.organizationId, org.id)));
+  const [row] = await db.update(customerOrders).set({ status: "CONFIRMED", lines, total: String(Math.round(total * 100) / 100), updatedAt: new Date() })
+    .where(and(eq(customerOrders.id, p.data.orderId), eq(customerOrders.organizationId, org.id), inArray(customerOrders.status, OPEN))).returning();
+  if (!row) return { ok: false, message: "Commande déjà payée ou refusée." };
+  await db.insert(auditLogs).values({ organizationId: org.id, userId: user.id, action: "order.confirm", entityType: "customer_order", entityId: row.id, data: { before: before?.lines, after: lines } });
+  return { ok: true, order: toOrder(row) };
 }
 
 export async function rejectOrder(orderId: string): Promise<FormState> {
   const { db, org, user } = await getContext("sales");
   const done = await db.update(customerOrders).set({ status: "CANCELLED", updatedAt: new Date() })
-    .where(and(eq(customerOrders.id, orderId), eq(customerOrders.organizationId, org.id), eq(customerOrders.status, "PENDING"))).returning();
+    .where(and(eq(customerOrders.id, orderId), eq(customerOrders.organizationId, org.id), inArray(customerOrders.status, OPEN))).returning();
   if (done.length === 0) return { ok: false, message: "Commande déjà traitée." };
   await db.insert(auditLogs).values({ organizationId: org.id, userId: user.id, action: "order.reject", entityType: "customer_order", entityId: orderId });
   return { ok: true, message: "Commande refusée." };

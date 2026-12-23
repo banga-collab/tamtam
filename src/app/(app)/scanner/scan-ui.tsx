@@ -1,15 +1,19 @@
 "use client";
 
 import { playSound, unlockSound } from "@/lib/sound";
-import { Camera, CameraOff, Keyboard, Minus, Plus, ScanBarcode, Trash2, X } from "lucide-react";
+import { ArrowRight, Camera, CameraOff, Keyboard, Minus, Plus, ScanBarcode, Trash2, X } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { cn } from "@/lib/cn";
-import { addBarcode, removeBarcode, saveScans } from "./actions";
+import { findByTag, readTag } from "@/lib/tags";
+import { addBarcode, moveScans, removeBarcode, saveScans } from "./actions";
 
 export interface ScanProduct { id: string; name: string; unitLabel: string; unitFactor: number; pack: string; packUnits: number; stock: number }
 export interface ScanCode { id: string; code: string; productId: string; unitsPerScan: number; label: string }
 
-type Mode = "IN" | "OUT";
+export interface ScanPlace { id: string; name: string }
+/** IN = arrives, OUT = used, MOVE = changes place, INFO = just look at the product. */
+type Mode = "IN" | "OUT" | "MOVE" | "INFO";
 interface Line { codeId: string; scans: number }
 
 // Chrome on Android reads barcodes from the camera; other browsers may not.
@@ -22,7 +26,11 @@ const fmt = (v: number) => v.toLocaleString("fr-FR", { maximumFractionDigits: 2 
 const chip = (on: boolean) => cn("h-14 rounded-full border px-5 text-[16px] font-medium select-none", on ? "border-accent/30 bg-accent-soft font-semibold text-accent-ink" : "border-line bg-surface text-ink-2 active:bg-subtle");
 const clean = (raw: string) => raw.replace(/[\s\u0000-\u001f]/g, "").slice(0, 64);
 
-export function ScanScreen({ products, codes: initialCodes }: { products: ScanProduct[]; codes: ScanCode[] }) {
+export function ScanScreen({ products, codes: initialCodes, places }: { products: ScanProduct[]; codes: ScanCode[]; places: ScanPlace[] }) {
+  const router = useRouter();
+  // Moving: where the products leave from, and where they go. Filled by scanning the place labels, or by hand.
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const [codes, setCodes] = useState(initialCodes);
   const [mode, setMode] = useState<Mode>("IN");
   const [lines, setLines] = useState<Line[]>([]);
@@ -58,12 +66,34 @@ export function ScanScreen({ products, codes: initialCodes }: { products: ScanPr
     return n;
   });
 
+  const scanPlace = (pl: ScanPlace) => {
+    playSound("scan");
+    if (mode !== "MOVE") setMode("MOVE");
+    if (!from) { setFrom(pl.id); setMsg({ ok: true, text: `Départ : ${pl.name}. Scannez maintenant le lieu d'arrivée.` }); }
+    else if (pl.id === from) setMsg({ ok: true, text: `${pl.name} est déjà le lieu de départ. Scannez le lieu d'arrivée.` });
+    else { setTo(pl.id); setMsg({ ok: true, text: `Arrivée : ${pl.name}. Scannez les produits à déplacer.` }); }
+  };
   const handle = (raw: string) => {
     const code = clean(raw);
     if (code.length < 3) return;
     setMsg(null);
+    // Labels printed by the app: a place, or a product.
+    const tag = readTag(code);
+    if (tag?.kind === "place") {
+      const pl = findByTag(places, tag.key);
+      if (pl) scanPlace(pl); else { playSound("unknown"); setMsg({ ok: false, text: "Cette étiquette de lieu n'existe plus. Imprimez-en une nouvelle dans « Étiquettes »." }); }
+      return;
+    }
+    if (tag?.kind === "product") {
+      const p = findByTag(products, tag.key);
+      if (!p) { playSound("unknown"); setMsg({ ok: false, text: "Cette étiquette de produit n'existe plus. Imprimez-en une nouvelle dans « Étiquettes »." }); }
+      else if (mode === "INFO") { playSound("scan"); router.push(`/produits/${p.id}`); }
+      else addManual(p, p.packUnits > 1 && p.packUnits !== p.unitFactor ? "pack" : "unit");
+      return;
+    }
     const known = byCode.get(code);
-    if (known) { playSound("scan"); addScan(known.id); }
+    if (known && mode === "INFO") { playSound("scan"); router.push(`/produits/${known.productId}`); }
+    else if (known) { playSound("scan"); addScan(known.id); }
     else { playSound("unknown"); setUnknown(code); }
   };
 
@@ -166,17 +196,38 @@ export function ScanScreen({ products, codes: initialCodes }: { products: ScanPr
   }).filter((r) => r !== null);
 
   const save = () => start(async () => {
-    const r = await saveScans({ mode, lines: rows.map((x) => ({ productId: x.p.id, units: x.units })) });
+    const list = rows.map((x) => ({ productId: x.p.id, units: x.units }));
+    const r = mode === "MOVE" ? await moveScans({ from, to, lines: list }) : await saveScans({ mode, lines: list });
     setMsg({ ok: r.ok, text: r.message });
     if (r.ok) setLines([]);
   });
 
   return (
     <div className="space-y-4" onPointerDown={unlockSound} onKeyDown={unlockSound}>
-      <div role="radiogroup" aria-label="Que faites-vous ?" className="grid grid-cols-2 gap-2">
+      <div role="radiogroup" aria-label="Que faites-vous ?" className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         <button type="button" role="radio" aria-checked={mode === "IN"} onClick={() => setMode("IN")} className={chip(mode === "IN")}>Entrée — ça arrive</button>
         <button type="button" role="radio" aria-checked={mode === "OUT"} onClick={() => setMode("OUT")} className={chip(mode === "OUT")}>Sortie — c'est utilisé</button>
+        <button type="button" role="radio" aria-checked={mode === "MOVE"} onClick={() => setMode("MOVE")} className={chip(mode === "MOVE")}>Déplacer — change de lieu</button>
+        <button type="button" role="radio" aria-checked={mode === "INFO"} onClick={() => setMode("INFO")} className={chip(mode === "INFO")}>Voir — où est-il ?</button>
       </div>
+
+      {mode === "MOVE" && (
+        <div className="rounded-2xl border border-line bg-surface p-3">
+          <p className="mb-2 text-[15px] text-ink-2">Scannez l'étiquette du lieu de départ, puis celle du lieu d'arrivée. Ou choisissez-les ici.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <select aria-label="Lieu de départ" value={from} onChange={(e) => setFrom(e.target.value)} className="h-14 min-w-0 flex-1 basis-52 rounded-xl border border-line bg-surface px-3 text-[17px]">
+              <option value="">— Départ —</option>
+              {places.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+            <ArrowRight className="size-6 shrink-0 text-muted" aria-hidden />
+            <select aria-label="Lieu d'arrivée" value={to} onChange={(e) => setTo(e.target.value)} className="h-14 min-w-0 flex-1 basis-52 rounded-xl border border-line bg-surface px-3 text-[17px]">
+              <option value="">— Arrivée —</option>
+              {places.filter((p) => p.id !== from).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </div>
+        </div>
+      )}
+      {mode === "INFO" && <p className="rounded-2xl bg-accent-soft px-4 py-3 text-[16px]">Scannez un produit : sa fiche s'ouvre, avec le stock de chaque lieu et tout son historique.</p>}
 
       <form onSubmit={(e) => { e.preventDefault(); handle(typed); setTyped(""); }} className="flex flex-wrap gap-2">
         <label className="flex h-16 min-w-0 flex-1 basis-72 items-center gap-3 rounded-2xl border-2 border-accent/50 bg-surface px-4 focus-within:border-accent">
@@ -202,6 +253,7 @@ export function ScanScreen({ products, codes: initialCodes }: { products: ScanPr
         {(() => {
           const p = byId.get(picked);
           if (!p) return null;
+          if (mode === "INFO") return <button type="button" onClick={() => router.push(`/produits/${p.id}`)} className="h-14 rounded-xl bg-accent px-5 text-[16px] font-semibold text-white active:opacity-90">Ouvrir la fiche</button>;
           return (
             <>
               {p.packUnits > 1 && p.packUnits !== p.unitFactor && (
@@ -225,10 +277,10 @@ export function ScanScreen({ products, codes: initialCodes }: { products: ScanPr
 
       {msg && <p role="status" className={cn("rounded-xl px-4 py-3 text-[16px] font-medium", msg.ok ? "bg-ok-soft text-ok" : "bg-bad-soft text-bad")}>{msg.text}</p>}
 
-      <div className="overflow-hidden rounded-2xl border border-line bg-surface">
+      <div className={cn("overflow-hidden rounded-2xl border border-line bg-surface", mode === "INFO" && "hidden")}>
         {rows.length === 0 ? (
           <p className="px-5 py-10 text-center text-[16px] text-muted">
-            {mode === "IN" ? "Scannez chaque pack ou article reçu." : "Scannez ce qui part en cuisine ou au bar."} Chaque scan s'ajoute ici.
+{mode === "IN" ? "Scannez chaque pack ou article reçu." : mode === "MOVE" ? "Scannez chaque produit qui change de lieu." : "Scannez ce qui part en cuisine ou au bar."} Chaque scan s'ajoute ici.
           </p>
         ) : (
           <ul>
@@ -242,16 +294,18 @@ export function ScanScreen({ products, codes: initialCodes }: { products: ScanPr
                 <span className="num w-8 text-center text-[19px] font-semibold">{l.scans}</span>
                 <button type="button" aria-label="Un scan de plus" onClick={() => addScan(l.codeId, 1)} className="grid size-12 place-items-center rounded-xl border border-line active:bg-subtle"><Plus className="size-5" /></button>
                 <div className="num w-32 text-right text-[14px] text-muted">
-                  Stock : {fmt(p.stock / p.unitFactor)} → <span className="font-semibold text-ink">{fmt((p.stock + (mode === "IN" ? units : -units)) / p.unitFactor)}</span>
+{mode === "MOVE" ? "Stock total inchangé" : <>Stock : {fmt(p.stock / p.unitFactor)} → <span className="font-semibold text-ink">{fmt((p.stock + (mode === "IN" ? units : -units)) / p.unitFactor)}</span></>}
                 </div>
               </li>
             ))}
           </ul>
         )}
       </div>
-      <button type="button" disabled={rows.length === 0 || pending} onClick={save} className="h-16 w-full rounded-xl bg-accent text-[20px] font-semibold text-white active:opacity-90 disabled:opacity-40">
-        {pending ? "Enregistrement…" : mode === "IN" ? "Valider l'entrée en stock" : "Valider la sortie du stock"}
-      </button>
+      {mode !== "INFO" && (
+        <button type="button" disabled={rows.length === 0 || pending || (mode === "MOVE" && (!from || !to || from === to))} onClick={save} className="h-16 w-full rounded-xl bg-accent text-[20px] font-semibold text-white active:opacity-90 disabled:opacity-40">
+          {pending ? "Enregistrement…" : mode === "IN" ? "Valider l'entrée en stock" : mode === "MOVE" ? (from && to ? `Déplacer vers « ${places.find((p) => p.id === to)?.name ?? ""} »` : "Choisissez le départ et l'arrivée") : "Valider la sortie du stock"}
+        </button>
+      )}
       {mode === "IN" && <p className="text-[14px] text-muted">L'entrée est valorisée au coût moyen du produit. Pour enregistrer le prix payé, utilisez « Achat rapide ».</p>}
 
       <KnownCodes codes={codes} byId={byId} onRemove={(id) => { setCodes((cs) => cs.filter((c) => c.id !== id)); setLines((ls) => ls.filter((l) => l.codeId !== id)); }} />

@@ -1,5 +1,5 @@
 import { asc, eq } from "drizzle-orm";
-import { ChevronRight, ScanBarcode, Search, ShoppingBasket } from "lucide-react";
+import { ChevronRight, ScanBarcode, Search, ShoppingBasket, Tags } from "lucide-react";
 import Link from "next/link";
 import { Badge, Card, Empty, LinkButton, PageHeader } from "@/components/ui/primitives";
 import { categories, suppliers } from "@/db/schema";
@@ -48,6 +48,7 @@ export default async function ProduitsPage({ searchParams }: PageProps<"/produit
         actions={<>
           <LinkButton href="/scanner"><ScanBarcode className="size-4" /> Scanner</LinkButton>
           <LinkButton href="/achat-rapide"><ShoppingBasket className="size-4" /> Achat rapide</LinkButton>
+          <LinkButton href="/etiquettes"><Tags className="size-4" /> Étiquettes</LinkButton>
           <AddProduct categories={cats.map((c) => ({ id: c.id, name: c.name }))} suppliers={sups.map((s) => ({ id: s.id, name: s.name }))} />
         </>}
       />

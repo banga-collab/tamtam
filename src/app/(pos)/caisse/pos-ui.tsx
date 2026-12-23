@@ -1,10 +1,10 @@
 "use client";
 
-import { Delete, Minus, Percent, Plus, Printer, Trash2, X, Search } from "lucide-react";
+import { Check, Delete, Minus, Percent, Plus, Printer, Trash2, X, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { cn } from "@/lib/cn";
 import { playSound, unlockSound } from "@/lib/sound";
-import { checkout, pendingOrders, rejectOrder, type PendingOrder, type Ticket } from "./actions";
+import { checkout, confirmOrder, pendingOrders, rejectOrder, type PendingOrder, type Ticket } from "./actions";
 
 export interface PosItem { id: string; name: string; category: string; price: number; photo: string | null }
 
@@ -113,12 +113,25 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Ticket | null>(null);
   const [pending, start] = useTransition();
+  const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  const byIdRef = useRef(byId);
+  byIdRef.current = byId;
   // Tablet orders: asked every 4 seconds, with a sound when a new one arrives.
   const [orders, setOrders] = useState<PendingOrder[]>([]);
   const [orderId, setOrderId] = useState<string | null>(null);
   const [openOrder, setOpenOrder] = useState<PendingOrder | null>(null);
+  // What the waiter is changing in the open order: article → quantity. Saved only by « Confirmer ».
+  const [draft, setDraft] = useState<Map<string, number>>(new Map());
+  const [orderError, setOrderError] = useState<string | null>(null);
+  const showOrder = (o: PendingOrder | null) => {
+    setOpenOrder(o); setOrderError(null);
+    const d = new Map<string, number>();
+    if (o) for (const l of o.lines) if (byIdRef.current.has(l.menuItemId)) d.set(l.menuItemId, (d.get(l.menuItemId) ?? 0) + l.quantity);
+    setDraft(d);
+  };
+  const draftQty = (id: string, d: number) => setDraft((m) => { const n = new Map(m); const q = Math.min(50, (n.get(id) ?? 0) + d); if (q <= 0) n.delete(id); else n.set(id, q); return n; });
   const seen = useRef<Set<string> | null>(null);
-  // Slips waiting for the printer. Filled when an order arrives (if printing alone is on) or from the order window.
+  // Slips waiting for the printer. Filled when the waiter confirms an order (if printing alone is on) or from the order window.
   const [slips, setSlips] = useState<PendingOrder[]>([]);
   const autoRef = useRef(false);
   const printSlips = (list: PendingOrder[]) => { setSlips(list); setTimeout(() => window.print(), 350); };
@@ -131,13 +144,27 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
         const fresh = seen.current ? list.filter((o) => !seen.current!.has(o.id)) : [];
         seen.current = new Set(list.map((o) => o.id));
         setOrders(list);
-        if (fresh.length) { playSound("order"); if (autoRef.current) printSlips(fresh); }
+        if (fresh.length) playSound("order");
       } catch { /* offline for a moment: try again next tick */ }
     };
     tick();
     const t = setInterval(tick, 4000);
     return () => { alive = false; clearInterval(t); };
   }, []);
+  const draftLines = [...draft].map(([id, quantity]) => ({ item: byId.get(id), quantity })).filter((l): l is { item: PosItem; quantity: number } => !!l.item);
+  const draftTotal = draftLines.reduce((a, l) => a + l.item.price * l.quantity, 0);
+  const draftChanged = !!openOrder && (draftLines.length !== openOrder.lines.length || openOrder.lines.some((l) => draft.get(l.menuItemId) !== l.quantity));
+  const confirmDraft = () => {
+    const o = openOrder;
+    if (!o) return;
+    start(async () => {
+      const r = await confirmOrder({ orderId: o.id, lines: draftLines.map((l) => ({ menuItemId: l.item.id, quantity: l.quantity })) });
+      if (!r.ok) { setOrderError(r.message); return; }
+      setOrders((os) => os.map((x) => (x.id === r.order.id ? r.order : x)));
+      showOrder(r.order);
+      if (autoRef.current) printSlips([r.order]);
+    });
+  };
   const takeOrder = (o: PendingOrder) => {
     const c = new Map<string, number>();
     for (const l of o.lines) if (byIdRef.current.has(l.menuItemId)) c.set(l.menuItemId, (c.get(l.menuItemId) ?? 0) + l.quantity);
@@ -151,9 +178,6 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
   const [discKind, setDiscKind] = useState<"PERCENT" | "AMOUNT">("PERCENT");
   const [discText, setDiscText] = useState("");
 
-  const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
-  const byIdRef = useRef(byId);
-  byIdRef.current = byId;
   const lines = [...cart].map(([id, q]) => ({ item: byId.get(id)!, q })).filter((l) => l.item);
   const gross = lines.reduce((a, l) => a + l.item.price * l.q, 0);
   const discount = !disc ? 0 : Math.min(gross, disc.kind === "PERCENT" ? Math.round(gross * disc.value) / 100 : disc.value);
@@ -221,9 +245,10 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
             <p className="mb-2 px-1 text-[15px] font-semibold text-accent">{orders.length === 1 ? "1 commande de la tablette" : `${orders.length} commandes de la tablette`}</p>
             <div className="flex gap-2 overflow-x-auto">
               {orders.map((o) => (
-                <button type="button" key={o.id} onClick={() => setOpenOrder(o)} className="flex h-16 shrink-0 flex-col justify-center rounded-xl border border-accent/40 bg-surface px-4 text-left active:bg-subtle">
+                <button type="button" key={o.id} onClick={() => showOrder(o)} className={cn("flex h-[76px] shrink-0 flex-col justify-center rounded-xl border bg-surface px-4 text-left active:bg-subtle", o.confirmed ? "border-ok/40" : "border-accent/40")}>
                   <span className="text-[16px] font-semibold">n° {o.number} · {o.orderType === "EMPORTER" ? "À emporter" : o.tableLabel ? `Table ${o.tableLabel}` : "Sur place"}</span>
                   <span className="num text-[14px] text-muted">{money(o.total)} MAD · {new Date(o.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</span>
+                  <span className={cn("text-[13px] font-semibold", o.confirmed ? "text-ok" : "text-accent")}>{o.confirmed ? "Confirmée · à encaisser" : "À confirmer"}</span>
                 </button>
               ))}
             </div>
@@ -301,31 +326,46 @@ export function PosScreen({ items, restaurant }: { items: PosItem[]; restaurant:
         </div>
       </aside>
 
-      {/* Tablet order */}
+      {/* Tablet order: the waiter checks it with the customer, changes it if needed, then confirms. */}
       {openOrder && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-ink/30 p-3" role="dialog" aria-modal aria-label="Commande de la tablette">
-          <div className="max-h-full w-full max-w-[460px] overflow-y-auto rounded-2xl border border-line bg-canvas p-4 shadow-pop">
-            <div className="mb-3 flex items-start justify-between">
+          <div className="max-h-full w-full max-w-[520px] overflow-y-auto rounded-2xl border border-line bg-canvas p-4 shadow-pop">
+            <div className="mb-3 flex items-start justify-between gap-3">
               <div>
-                <p className="text-[14px] text-muted">Commande de la tablette</p>
+                <p className={cn("text-[14px] font-semibold", openOrder.confirmed ? "text-ok" : "text-accent")}>{openOrder.confirmed ? "Commande confirmée" : "Commande de la tablette · à confirmer"}</p>
                 <p className="text-[24px] font-semibold">n° {openOrder.number} · {openOrder.orderType === "EMPORTER" ? "À emporter" : openOrder.tableLabel ? `Table ${openOrder.tableLabel}` : "Sur place"}</p>
               </div>
-              <button type="button" aria-label="Fermer" onClick={() => setOpenOrder(null)} className="grid size-12 place-items-center rounded-xl border border-line bg-surface active:bg-subtle"><X className="size-5" /></button>
+              <button type="button" aria-label="Fermer" onClick={() => showOrder(null)} className="grid size-12 shrink-0 place-items-center rounded-xl border border-line bg-surface active:bg-subtle"><X className="size-5" /></button>
             </div>
-            <ul className="mb-3 rounded-xl border border-line bg-surface">
-              {openOrder.lines.map((l, i) => (
-                <li key={i} className="flex justify-between gap-3 border-b border-line/70 px-4 py-2.5 text-[16px] last:border-0">
-                  <span><span className="num font-semibold">{l.quantity} ×</span> {l.name}{!byId.has(l.menuItemId) && <span className="text-bad"> (plus à la carte)</span>}</span>
-                  <span className="num">{money(l.quantity * l.unitPrice)}</span>
+            <ul className="mb-2 rounded-xl border border-line bg-surface">
+              {draftLines.length === 0 && <li className="px-4 py-5 text-center text-[15px] text-muted">Plus aucun article. Ajoutez-en un, ou refusez la commande.</li>}
+              {draftLines.map(({ item, quantity }) => (
+                <li key={item.id} className="flex items-center gap-2 border-b border-line/70 px-3 py-2 last:border-0">
+                  <span className="min-w-0 flex-1 text-[16px]"><span className="block truncate font-medium">{item.name}</span><span className="num text-[14px] text-muted">{money(item.price * quantity)}</span></span>
+                  <button type="button" aria-label={`Un ${item.name} de moins`} onClick={() => draftQty(item.id, -1)} className="grid size-12 place-items-center rounded-full bg-fill active:bg-fill-strong">{quantity === 1 ? <Trash2 className="size-5 text-bad" /> : <Minus className="size-5" />}</button>
+                  <span className="num w-7 text-center text-[19px] font-semibold">{quantity}</span>
+                  <button type="button" aria-label={`Un ${item.name} de plus`} onClick={() => draftQty(item.id, 1)} className="grid size-12 place-items-center rounded-full bg-fill active:bg-fill-strong"><Plus className="size-5" /></button>
                 </li>
               ))}
             </ul>
-            <p className="mb-3 flex items-baseline justify-between px-1"><span className="text-muted">Total</span><span className="num text-[28px] font-semibold">{money(openOrder.total)} MAD</span></p>
+            {openOrder.lines.some((l) => !byId.has(l.menuItemId)) && <p className="mb-2 px-1 text-[14px] text-bad">Un article commandé n'est plus à la carte : il a été retiré.</p>}
+            <select aria-label="Ajouter un article à la commande" value="" onChange={(e) => { if (e.target.value) draftQty(e.target.value, 1); }} className="mb-3 h-14 w-full rounded-xl border border-line bg-surface px-3 text-[16px]">
+              <option value="">+ Ajouter un article…</option>
+              {[...new Set(items.map((i) => i.category))].map((c) => (
+                <optgroup key={c} label={c}>{items.filter((i) => i.category === c).map((i) => <option key={i.id} value={i.id}>{i.name} · {money(i.price)}</option>)}</optgroup>
+              ))}
+            </select>
+            <p className="mb-3 flex items-baseline justify-between px-1"><span className="text-muted">Total{draftChanged ? " après modification" : ""}</span><span className="num text-[28px] font-semibold">{money(draftTotal)} MAD</span></p>
+            {orderError && <p role="alert" className="mb-3 rounded-xl bg-bad-soft px-4 py-3 text-[15px] text-bad">{orderError}</p>}
             <div className="grid grid-cols-[1fr_2fr] gap-2">
-              <button type="button" onClick={() => { const o = openOrder; if (!confirm("Refuser cette commande ?")) return; start(async () => { const r = await rejectOrder(o.id); if (r?.ok) { setOrders((os) => os.filter((x) => x.id !== o.id)); setOpenOrder(null); } }); }} className="h-16 rounded-xl border border-line bg-surface text-[17px] font-medium text-bad active:bg-subtle">Refuser</button>
-              <button type="button" onClick={() => takeOrder(openOrder)} className="h-16 brand rounded-2xl text-[19px] font-bold shadow-[0_12px_24px_-12px_rgb(240_53_106/0.8)] active:opacity-90">Encaisser</button>
+              <button type="button" disabled={pending} onClick={() => { const o = openOrder; if (!confirm("Refuser cette commande ?")) return; start(async () => { const r = await rejectOrder(o.id); if (r?.ok) { setOrders((os) => os.filter((x) => x.id !== o.id)); showOrder(null); } else setOrderError(r?.message ?? "La commande n'a pas pu être refusée."); }); }} className="h-16 rounded-xl border border-line bg-surface text-[17px] font-medium text-bad active:bg-subtle disabled:opacity-40">Refuser</button>
+              {openOrder.confirmed && !draftChanged ? (
+                <button type="button" onClick={() => takeOrder(openOrder)} className="h-16 brand rounded-2xl text-[19px] font-bold shadow-[0_12px_24px_-12px_rgb(240_53_106/0.8)] active:opacity-90">Encaisser</button>
+              ) : (
+                <button type="button" disabled={pending || draftLines.length === 0} onClick={confirmDraft} className="flex h-16 items-center justify-center gap-2 rounded-2xl bg-night text-[18px] font-bold text-white active:opacity-90 disabled:opacity-40"><Check className="size-5" /> {pending ? "Un instant…" : openOrder.confirmed ? "Confirmer la modification" : "Confirmer la commande"}</button>
+              )}
             </div>
-            <button type="button" onClick={() => printSlips([openOrder])} className="mt-3 flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-fill text-[16px] font-semibold active:bg-fill-strong"><Printer className="size-5" /> Imprimer le bon de commande</button>
+            {openOrder.confirmed && !draftChanged && <button type="button" onClick={() => printSlips([openOrder])} className="mt-3 flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-fill text-[16px] font-semibold active:bg-fill-strong"><Printer className="size-5" /> Imprimer le bon de commande</button>}
           </div>
         </div>
       )}

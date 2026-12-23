@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql, inArray } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import * as s from "@/db/schema";
 import { postMovements, StockError } from "./stock";
@@ -42,6 +42,33 @@ export async function transferStock(
     { ...base, locationId: from.locationId, quantity: -round4(input.quantity) },
     { ...base, locationId: to.locationId, quantity: round4(input.quantity) },
   ]);
+}
+
+/**
+ * Several products moved together from one place to another (scanned one after the other).
+ * Everything is checked before the first line is written: either all the lines move, or none.
+ */
+export async function transferMany(db: Database, actor: Actor, input: { fromLocationId: string; toLocationId: string; lines: { productId: string; quantity: number }[]; notes?: string }) {
+  if (input.fromLocationId === input.toLocationId) throw new StockError("Choisissez deux lieux différents");
+  const merged = new Map<string, number>();
+  for (const l of input.lines) {
+    if (!(l.quantity > 0) || !Number.isFinite(l.quantity)) throw new StockError("Quantité invalide");
+    merged.set(l.productId, (merged.get(l.productId) ?? 0) + l.quantity);
+  }
+  if (merged.size === 0) throw new StockError("Rien à déplacer : scannez au moins un article");
+  const names = await db.select({ id: s.products.id, name: s.products.name }).from(s.products)
+    .where(and(eq(s.products.organizationId, actor.organizationId), inArray(s.products.id, [...merged.keys()])));
+  if (names.length !== merged.size) throw new StockError("Produit introuvable");
+  for (const [productId, quantity] of merged) {
+    const places = await placeBalances(db, actor.organizationId, productId);
+    const from = places.find((p) => p.locationId === input.fromLocationId);
+    if (!from || !places.some((p) => p.locationId === input.toLocationId)) throw new StockError("Lieu de stockage introuvable");
+    if (quantity > from.quantity + 1e-9) throw new StockError(`Il n'y a pas assez de « ${names.find((n) => n.id === productId)!.name} » dans « ${from.name} ». Rien n'a été déplacé.`);
+  }
+  for (const [productId, quantity] of merged) {
+    await transferStock(db, actor, { productId, fromLocationId: input.fromLocationId, toLocationId: input.toLocationId, quantity, notes: input.notes });
+  }
+  return merged.size;
 }
 
 export interface SplitPart { locationId: string; quantity: number }

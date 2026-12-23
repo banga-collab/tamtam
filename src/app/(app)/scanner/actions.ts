@@ -6,6 +6,7 @@ import { z } from "zod";
 import { auditLogs, productBarcodes } from "@/db/schema";
 import { applyScans, saveBarcode } from "@/domain/barcodes";
 import { StockError } from "@/domain/stock";
+import { transferMany } from "@/domain/stock-places";
 import { getContext } from "@/server/context";
 
 type Result<T = undefined> = { ok: true; message: string; data?: T } | { ok: false; message: string };
@@ -61,4 +62,30 @@ export async function saveScans(input: unknown): Promise<Result> {
   }
   refresh();
   return { ok: true, message: p.data.mode === "IN" ? "Entrée enregistrée. Le stock est à jour." : "Sortie enregistrée. Le stock est à jour." };
+}
+
+const Move = z.object({
+  from: z.string().uuid(),
+  to: z.string().uuid(),
+  lines: z.array(z.object({ productId: z.string().uuid(), units: z.number().finite().positive() })).min(1).max(500),
+});
+
+/** Scanned products go from one place to another. The total stock does not change. */
+export async function moveScans(input: unknown): Promise<Result> {
+  const { db, org, resto, user } = await getContext("stock");
+  const p = Move.safeParse(input);
+  if (!p.success) return { ok: false, message: "Choisissez le lieu de départ, le lieu d'arrivée, puis scannez au moins un article." };
+  if (p.data.from === p.data.to) return { ok: false, message: "Le départ et l'arrivée sont le même lieu. Choisissez-en deux différents." };
+  try {
+    const n = await transferMany(db, { organizationId: org.id, restaurantId: resto.id, userId: user.id }, {
+      fromLocationId: p.data.from, toLocationId: p.data.to, notes: "Déplacement par scan",
+      lines: p.data.lines.map((l) => ({ productId: l.productId, quantity: l.units })),
+    });
+    await db.insert(auditLogs).values({ organizationId: org.id, userId: user.id, action: "scan.move", entityType: "stock_movement", data: p.data });
+    refresh();
+    return { ok: true, message: n === 1 ? "1 produit déplacé. Le stock de chaque lieu est à jour." : `${n} produits déplacés. Le stock de chaque lieu est à jour.` };
+  } catch (e) {
+    if (e instanceof StockError) return { ok: false, message: e.message };
+    throw e;
+  }
 }
