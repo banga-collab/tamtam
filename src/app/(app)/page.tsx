@@ -1,4 +1,5 @@
-import { Banknote, Boxes, ReceiptText, ScanBarcode, ShoppingCart, TrendingDown, TrendingUp } from "lucide-react";
+import { Banknote, Boxes, ChevronRight, ReceiptText, ScanBarcode, ShoppingCart, TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
+import type { Route } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { NAV } from "@/components/shell/nav";
@@ -6,7 +7,7 @@ import { generateRecurringExpenses } from "@/server/recurring";
 import { FinanceChart } from "@/components/charts/finance-chart";
 import { Card, CardHeader, Empty, Segmented } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
-import { dateLong, mad, n, qty } from "@/lib/format";
+import { dateLong, isoDate, mad, n, qty } from "@/lib/format";
 import { getContext } from "@/server/context";
 import { chartWindow, dailyFinance, salesStats, stockOverview, sumFinance, topSellers } from "@/server/dashboard";
 import { RANGES, resolveRange } from "@/server/ranges";
@@ -46,19 +47,23 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const gain = t.result >= 0;
   const maxSell = Math.max(1, ...sellers.map((s) => s.revenue));
   const lines = [
-    { label: "Marchandise utilisée", value: t.material },
-    { label: "Pertes et casse", value: t.waste },
-    { label: "Charges", value: t.charges },
-    { label: "Salaires", value: t.salaries },
+    { label: "Marchandise utilisée", value: t.material, href: ctx.can("stock") ? "/mouvements?kind=out" : undefined },
+    { label: "Pertes et casse", value: t.waste, href: ctx.can("stock") ? "/pertes" : undefined },
+    { label: "Charges", value: t.charges, href: ctx.can("finance") ? "/charges" : undefined },
+    { label: "Salaires", value: t.salaries, href: ctx.can("payroll") ? "/salaires" : undefined },
   ];
 
   const spark = series.slice(-10);
   const sparkMax = Math.max(1, ...spark.map((d) => d.sales));
-  const tiles = [
-    { label: "Ventes", value: mad(t.sales), sub: range.label, icon: Banknote, tone: "bg-accent-soft text-accent" },
-    { label: "Tickets", value: n(stats.tickets), sub: `${mad(stats.avgTicket)} en moyenne`, icon: ReceiptText, tone: "bg-sky-soft text-sky" },
-    { label: "Stock", value: mad(stock.value), sub: `${stock.productCount} produits`, icon: Boxes, tone: "bg-violet-soft text-violet" },
-    { label: "À commander", value: n(stock.alerts.length), sub: stock.alerts.length ? "bientôt épuisés" : "rien à racheter", icon: ShoppingCart, tone: "bg-rose-soft text-rose" },
+  // Each key figure opens the page that explains it: one day → its tickets, a longer period → the report of that period.
+  // Without the access to a page, its card stays a plain figure.
+  const oneDay = range.key === "today" || range.key === "yesterday";
+  const salesHref = oneDay && ctx.can("sales") ? `/ventes?d=${isoDate(range.from)}` : range.key === "yesterday" ? `/rapports?d1=${isoDate(range.from)}&d2=${isoDate(range.from)}` : `/rapports?p=${range.key}`;
+  const tiles: { label: string; value: string; sub: string; icon: LucideIcon; tone: string; href?: string }[] = [
+    { label: "Ventes", value: mad(t.sales), sub: range.label, icon: Banknote, tone: "bg-accent-soft text-accent", href: salesHref },
+    { label: "Tickets", value: n(stats.tickets), sub: `${mad(stats.avgTicket)} en moyenne`, icon: ReceiptText, tone: "bg-sky-soft text-sky", href: salesHref },
+    { label: "Stock", value: mad(stock.value), sub: `${stock.productCount} produits`, icon: Boxes, tone: "bg-violet-soft text-violet", href: ctx.can("stock") ? "/produits" : undefined },
+    { label: "À commander", value: n(stock.alerts.length), sub: stock.alerts.length ? "bientôt épuisés" : "rien à racheter", icon: ShoppingCart, tone: "bg-rose-soft text-rose", href: ctx.can("purchases") ? "/commandes" : "#alertes" },
   ];
 
   return (
@@ -99,16 +104,22 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
 
       {/* Les chiffres clés */}
       <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {tiles.map((x) => (
-          <Card key={x.label} className="px-5 py-4">
-            <div className="flex items-center justify-between gap-2">
-              <span className="truncate text-[15px] font-medium text-muted">{x.label}</span>
-              <span className={cn("grid size-10 shrink-0 place-items-center rounded-full", x.tone)}><x.icon className="size-5" strokeWidth={2} /></span>
-            </div>
-            <div className="num mt-1 whitespace-nowrap font-[family-name:var(--font-display)] text-[22px] font-bold tracking-[-0.02em] xl:text-[26px]">{x.value}</div>
-            <div className="mt-0.5 text-[14px] leading-snug text-muted">{x.sub}</div>
-          </Card>
-        ))}
+        {tiles.map((x) => {
+          const body = (
+            <>
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate text-[15px] font-medium text-muted">{x.label}</span>
+                <span className={cn("grid size-10 shrink-0 place-items-center rounded-full", x.tone)}><x.icon className="size-5" strokeWidth={2} /></span>
+              </div>
+              <div className="num mt-1 whitespace-nowrap font-[family-name:var(--font-display)] text-[22px] font-bold tracking-[-0.02em] xl:text-[26px]">{x.value}</div>
+              <div className="mt-0.5 flex items-center justify-between gap-2 text-[14px] leading-snug text-muted">{x.sub}{x.href && <ChevronRight className="size-5 shrink-0" aria-hidden />}</div>
+            </>
+          );
+          const box = "block rounded-[var(--radius-card)] bg-surface px-5 py-4 shadow-card";
+          return x.href
+            ? <Link key={x.label} href={x.href as Route} className={cn(box, "transition-transform hover:bg-subtle/60 active:scale-[0.98] active:bg-fill")}>{body}</Link>
+            : <div key={x.label} className={box}>{body}</div>;
+        })}
       </div>
 
       <div className="mb-5 grid gap-5 lg:grid-cols-[1fr_1fr]">
@@ -121,9 +132,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
               <dd className="num font-semibold">{mad(t.sales)}</dd>
             </div>
             {lines.map((l) => (
-              <div key={l.label} className="flex justify-between border-t border-dashed border-line py-2 text-ink-2">
-                <dt>{l.label}</dt>
-                <dd className="num">−{mad(l.value)}</dd>
+              <div key={l.label} className="relative flex min-h-11 items-center justify-between border-t border-dashed border-line py-2 text-ink-2 has-[a:active]:bg-fill">
+                <dt>{l.href ? <Link href={l.href as Route} className="after:absolute after:inset-0">{l.label}</Link> : l.label}</dt>
+                <dd className="num flex items-center gap-1.5">−{mad(l.value)}{l.href ? <ChevronRight className="size-4 text-muted" aria-hidden /> : null}</dd>
               </div>
             ))}
             <div className="mt-1 flex justify-between border-t-2 border-ink pt-3">

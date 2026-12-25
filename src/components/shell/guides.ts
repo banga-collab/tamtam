@@ -25,11 +25,11 @@ const G: [RegExp, Guide][] = [
     goal: "Voir ce qui reste, et faire entrer ou sortir un article en le scannant.",
     steps: [
       "Scannez un département : la liste de ce qui reste dedans s'affiche.",
-      "Scannez un article : choisissez le département et la quantité.",
-      "Touchez « Entrée » si l'article arrive, « Sortie » s'il est utilisé. C'est enregistré.",
-      "Scannez deux fois le même article : la quantité augmente d'un pack.",
-      "Pas de code-barres ? Touchez « Sans code-barres », puis le produit.",
-      "Beaucoup d'articles ? Utilisez « Plusieurs articles à la fois », en bas.",
+      "Scannez un article : le département et la quantité sont déjà remplis. Changez-les si besoin.",
+      "Touchez « Entrée » s'il arrive, « Sortie » s'il est utilisé, « Déplacer » s'il change de département.",
+      "Produit abîmé ou périmé ? Touchez « Jeter ». Le compte est faux ? Touchez « Corriger le compte ».",
+      "Erreur ? Touchez « Annuler » dans le message vert, ou dans « Derniers gestes ».",
+      "Pas de code-barres ? Touchez « Chercher » et tapez le nom.",
     ],
     tip: "« Code mal lu » : le lecteur s'est trompé d'un chiffre. Scannez encore.",
   }],
@@ -46,12 +46,12 @@ const G: [RegExp, Guide][] = [
   [/^\/etiquettes/, {
     goal: "Imprimer un code-barres pour chaque produit et chaque lieu.",
     steps: [
-      "Choisissez quelles étiquettes afficher : les lieux, une famille de produits, ou tout.",
-      "Touchez « Imprimer les étiquettes », puis découpez-les.",
-      "Collez l'étiquette d'un lieu sur sa porte, celle d'un produit sur son bac ou son étagère.",
+      "Choisissez les étiquettes : les départements, une famille d'articles, ou tout. L'aperçu montre la feuille.",
+      "Touchez « Planche A4 » pour les feuilles de 65, ou « Imprimer en grand ».",
+      "Collez celle du département sur sa porte, celle de l'article sur son bac. Elle marche dans tous les départements.",
       "Dans « Scanner », ces étiquettes sont reconnues tout de suite.",
     ],
-    tip: "Une étiquette reste valable tant que le produit ou le lieu existe.",
+    tip: "Une étiquette reste valable tant que l'article ou le département existe.",
   }],
   [/^\/produits\/./, {
     goal: "Tout savoir sur un produit : stock, prix, mouvements.",

@@ -15,3 +15,14 @@ export const checkDigitOk = (code: string) => {
   const sum = d.slice(0, -1).reverse().reduce((t, n, i) => t + n * (i % 2 === 0 ? 3 : 1), 0);
   return (10 - (sum % 10)) % 10 === d[d.length - 1];
 };
+/**
+ * The code at the end of what was typed, when letters or figures were already in the field before the reader was used.
+ * `known` says whether a code belongs to the restaurant. Null when there is no code: it is just a name or a number.
+ */
+export const codeAtEnd = (raw: string, known: (code: string) => boolean): string | null => {
+  for (let i = 0; i <= raw.length - 3; i++) {
+    const c = clean(raw.slice(i));
+    if (known(c)) return c;
+  }
+  return clean(raw).match(/(\d{13}|\d{12}|\d{8})$/)?.[0] ?? null;
+};

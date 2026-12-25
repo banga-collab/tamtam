@@ -1,7 +1,7 @@
 import { and, asc, eq } from "drizzle-orm";
 import { toBuffer } from "bwip-js/node";
 import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
-import { categories, locations, products } from "@/db/schema";
+import { locations, products } from "@/db/schema";
 import { placeTag, productTag } from "@/lib/tags";
 import { getContext } from "@/server/context";
 
@@ -9,7 +9,8 @@ import { getContext } from "@/server/context";
  * A4 sheet of 65 self-adhesive labels: 5 columns × 13 rows, 38 × 21.2 mm each, side by side with no gap,
  * 10 mm from the left edge and 10.32 mm from the top — the grid of the restaurant's own label sheets (their Illustrator template).
  * A PDF, so the positions are exact: print at 100 %, never "fit to page".
- * Each label: the barcode, then the department (where the product is kept) and the article name.
+ * Article label: the barcode and the name only. An article can be in several departments, so none is written on it.
+ * Department label: the barcode, the word « Département » and its name.
  */
 const MM = 72 / 25.4;
 const SHEET = { cols: 5, rows: 13, w: 38, h: 21.2, left: 10, top: 10.32, gapX: 0 };
@@ -23,6 +24,14 @@ const fit = (text: string, font: PDFFont, size: number, max: number) => {
   return t.length < text.length ? t.slice(0, -1).trimEnd() + "." : t;
 };
 
+/** The name on one line, or on two when it is long. */
+const wrap = (text: string, font: PDFFont, size: number, max: number) => {
+  const words = text.split(/\s+/);
+  let first = words.shift() ?? "";
+  while (words.length > 0 && font.widthOfTextAtSize(`${first} ${words[0]}`, size) <= max) first += ` ${words.shift()}`;
+  return words.length > 0 ? [first, words.join(" ")] : [first];
+};
+
 export async function GET(req: Request) {
   const { db, org } = await getContext("stock");
   const url = new URL(req.url);
@@ -30,23 +39,19 @@ export async function GET(req: Request) {
   const q = (url.searchParams.get("q") ?? "").trim().toLowerCase().slice(0, 60);
   const outline = url.searchParams.get("cadre") === "1";
 
-  const [places, cats, prods] = await Promise.all([
+  const [places, prods] = await Promise.all([
     db.select({ id: locations.id, name: locations.name }).from(locations).where(and(eq(locations.organizationId, org.id), eq(locations.isActive, true))).orderBy(asc(locations.name)),
-    db.select({ id: categories.id, name: categories.name }).from(categories).where(eq(categories.organizationId, org.id)),
-    db.select({ id: products.id, name: products.name, cat: products.categoryId, place: products.defaultLocationId }).from(products)
+    db.select({ id: products.id, name: products.name, cat: products.categoryId }).from(products)
       .where(and(eq(products.organizationId, org.id), eq(products.isActive, true))).orderBy(asc(products.name)),
   ]);
-  const placeName = new Map(places.map((p) => [p.id, p.name]));
-  const catName = new Map(cats.map((c) => [c.id, c.name]));
 
-  const labels: { code: string; dept: string; name: string }[] = [];
+  const labels: { code: string; dept?: string; name: string }[] = [];
   if (show === "all" || show === "places") for (const p of places) labels.push({ code: placeTag(p.id), dept: "Département", name: p.name });
   if (show !== "places") {
     for (const p of prods) {
       if (!(show === "all" || show === "products" || p.cat === show)) continue;
       if (q && !p.name.toLowerCase().includes(q)) continue;
-      // The department is the place where the product is kept; without one, its family.
-      labels.push({ code: productTag(p.id), dept: (p.place && placeName.get(p.place)) || catName.get(p.cat ?? "") || "Produit", name: p.name });
+      labels.push({ code: productTag(p.id), name: p.name });
     }
   }
 
@@ -75,8 +80,14 @@ export async function GET(req: Request) {
         const t = fit(plain(text), font, size, max);
         page.drawText(t, { x: x + (w - font.widthOfTextAtSize(t, size)) / 2, y, size, font, color: ink });
       };
-      center(l.dept.toUpperCase(), regular, 5.5, top - 13.6 * MM);
-      center(l.name, bold, 7.5, top - 16.8 * MM);
+      if (l.dept) {
+        center(l.dept.toUpperCase(), regular, 5.5, top - 13.6 * MM);
+        center(l.name, bold, 7.5, top - 16.8 * MM);
+      } else {
+        const [a, b] = wrap(plain(l.name), bold, 7.5, max);
+        center(a, bold, 7.5, top - (b ? 13.8 : 15.4) * MM);
+        if (b) center(b, bold, 7.5, top - 16.8 * MM);
+      }
       center(l.code, regular, 4.5, top - 19.4 * MM);
     }
   }

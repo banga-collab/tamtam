@@ -1,3 +1,4 @@
+import { CANCELLABLE_SOURCES } from "@/domain/stock-ops";
 import "server-only";
 import { sql } from "drizzle-orm";
 import type { Database } from "@/db/client";
@@ -18,6 +19,7 @@ export interface ProductRow {
   unit: string;
   quantity: number;
   minStock: number;
+  maxStock: number | null;
   avgCost: number;
   value: number;
   purchaseUnit: string;
@@ -34,11 +36,12 @@ export interface ProductRow {
 export async function listProducts(db: Database, orgId: string, f: { q?: string; cat?: string; status?: string; id?: string } = {}): Promise<ProductRow[]> {
   const r = await db.execute<Record<string, string | null>>(sql`
     SELECT p.id, p.name, p.sku, c.name AS category, c.id AS category_id, u.code AS unit, COALESCE(b.qty, 0) AS qty,
-           p.min_stock, p.avg_cost, p.purchase_unit_label, p.conversion_factor, s.name AS supplier, s.id AS supplier_id,
+           p.min_stock, p.max_stock, p.avg_cost, p.purchase_unit_label, p.conversion_factor, s.name AS supplier, s.id AS supplier_id,
            l.name AS location, p.tracking_method,
            COALESCE((SELECT -SUM(m.quantity) FROM stock_movements m
                      WHERE m.product_id = p.id AND m.type IN ('SALES_CONSUMPTION','PRODUCTION_CONSUMPTION','MANUAL_CONSUMPTION')
-                       AND m.occurred_at >= now() - interval '14 days'), 0) AS used14
+                       AND m.occurred_at >= now() - interval '14 days'
+                       AND NOT EXISTS (SELECT 1 FROM stock_movements r WHERE r.reverses_movement_id = m.id)), 0) AS used14
     FROM products p
     JOIN categories c ON c.id = p.category_id
     JOIN units u ON u.id = p.stock_unit_id
@@ -56,7 +59,7 @@ export async function listProducts(db: Database, orgId: string, f: { q?: string;
     const avgDaily = num(p.used14) / 14;
     return {
       id: p.id!, name: p.name!, sku: p.sku!, category: p.category!, categoryId: p.category_id!, unit: p.unit!,
-      quantity, minStock, avgCost: num(p.avg_cost), value: Math.max(0, quantity) * num(p.avg_cost),
+      quantity, minStock, maxStock: p.max_stock === null ? null : num(p.max_stock), avgCost: num(p.avg_cost), value: Math.max(0, quantity) * num(p.avg_cost),
       purchaseUnit: p.purchase_unit_label!, factor: num(p.conversion_factor), supplier: p.supplier, supplierId: p.supplier_id,
       location: p.location, tracking: p.tracking_method!,
       status: quantity <= 0 ? "out" : quantity <= minStock ? "low" : "ok",
@@ -91,7 +94,7 @@ export const PAGE_SIZE = 25;
 export async function listMovements(
   db: Database,
   orgId: string,
-  f: { productId?: string; kind?: string; page?: number; limit?: number } = {},
+  f: { productId?: string; kind?: string; page?: number; limit?: number; /** only what a person typed or scanned and can still cancel */ undoable?: boolean } = {},
 ): Promise<{ rows: MovementRow[]; total: number }> {
   const limit = f.limit ?? PAGE_SIZE;
   const offset = ((f.page ?? 1) - 1) * limit;
@@ -113,6 +116,8 @@ export async function listMovements(
         OR (${kind} = 'out' AND m.type IN ('SALES_CONSUMPTION','MANUAL_CONSUMPTION','PRODUCTION_CONSUMPTION'))
         OR (${kind} = 'loss' AND m.type IN ('WASTE','BREAKAGE'))
         OR (${kind} = 'fix' AND m.type IN ('INVENTORY_ADJUSTMENT','REVERSAL','STOCK_TRANSFER')))
+      AND (${!f.undoable} OR (m.type <> 'REVERSAL' AND m.source_type IN (${sql.join(CANCELLABLE_SOURCES.map((x) => sql`${x}`), sql`, `)})
+        AND NOT EXISTS (SELECT 1 FROM stock_movements r WHERE r.reverses_movement_id = m.id)))
     ORDER BY m.occurred_at DESC, m.created_at DESC
     LIMIT ${limit} OFFSET ${offset}`);
   return {
@@ -121,7 +126,7 @@ export async function listMovements(
       id: m.id!, type: m.type!, productId: m.product_id!, product: m.product!, unit: m.unit!, quantity: num(m.quantity),
       totalCost: num(m.total_cost), at: new Date(m.occurred_at!), reference: m.reference, notes: m.notes, user: m.user_name, place: m.place,
       cancelled: String(m.reversed) === "true" || String(m.reversed) === "t",
-      cancellable: m.type !== "REVERSAL" && ["MANUAL", "WASTE", "COUNT", "OPENING", "TRANSFER"].includes(m.source_type ?? "") && !(String(m.reversed) === "true" || String(m.reversed) === "t"),
+      cancellable: m.type !== "REVERSAL" && CANCELLABLE_SOURCES.includes(m.source_type ?? "") && !(String(m.reversed) === "true" || String(m.reversed) === "t"),
     })),
   };
 }

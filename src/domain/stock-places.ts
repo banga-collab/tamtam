@@ -65,10 +65,15 @@ export async function transferMany(db: Database, actor: Actor, input: { fromLoca
     if (!from || !places.some((p) => p.locationId === input.toLocationId)) throw new StockError("Lieu de stockage introuvable");
     if (quantity > from.quantity + 1e-9) throw new StockError(`Il n'y a pas assez de « ${names.find((n) => n.id === productId)!.name} » dans « ${from.name} ». Rien n'a été déplacé.`);
   }
-  for (const [productId, quantity] of merged) {
-    await transferStock(db, actor, { productId, fromLocationId: input.fromLocationId, toLocationId: input.toLocationId, quantity, notes: input.notes });
-  }
-  return merged.size;
+  // One movement id per product, so the whole move can be cancelled.
+  return db.transaction(async (tx) => {
+    const ids: string[] = [];
+    for (const [productId, quantity] of merged) {
+      const [m] = await transferStock(tx as unknown as Database, actor, { productId, fromLocationId: input.fromLocationId, toLocationId: input.toLocationId, quantity, notes: input.notes });
+      ids.push(m.id);
+    }
+    return ids;
+  });
 }
 
 export interface SplitPart { locationId: string; quantity: number }

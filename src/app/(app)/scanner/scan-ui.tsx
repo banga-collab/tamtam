@@ -1,17 +1,21 @@
 "use client";
 
 import { playSound, unlockSound } from "@/lib/sound";
-import { ArrowRight, Camera, CameraOff, Keyboard, Minus, Plus, ScanBarcode, Trash2, X, ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, Search, ListPlus, Check } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { ArrowRight, Camera, CameraOff, Minus, Plus, ScanBarcode, Trash2, X, ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, Search, Check, Undo2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { FamilyIcon, Level, PlaceIcon } from "@/components/ui/stock-visuals";
 import { cn } from "@/lib/cn";
 import { findByTag, readTag } from "@/lib/tags";
-import { checkDigitOk, clean } from "@/lib/scan-codes";
-import { addBarcode, moveScans, removeBarcode, saveScans } from "./actions";
-import { fmt, one, PlaceCard, ProductCard, show } from "./scan-cards";
+import { createCameraReader } from "@/lib/camera-reader";
+import { checkDigitOk, clean, codeAtEnd } from "@/lib/scan-codes";
+import { addBarcode, fixCount, freshStock, moveScans, removeBarcode, saveScans, throwAway, undoScan } from "./actions";
+import { fmt, isLow, one, PlaceCard, ProductCard, show } from "./scan-cards";
 
-export interface ScanProduct { id: string; name: string; unitLabel: string; unitFactor: number; pack: string; packUnits: number; stock: number; /** main place */ main: string; /** stock of each place, in stock units */ at: Record<string, number> }
+export interface ScanProduct { id: string; name: string; unitLabel: string; unitFactor: number; pack: string; packUnits: number; stock: number; /** minimum wanted, in stock units */ min: number; max: number | null; family: string; /** main place */ main: string; /** stock of each place, in stock units */ at: Record<string, number> }
 export interface ScanCode { id: string; code: string; productId: string; unitsPerScan: number; label: string }
 
+/** One of the last actions, ready to show. */
+export interface Recent { id: string; product: string; kind: "IN" | "OUT" | "MOVE" | "LOSS" | "FIX"; quantity: string; where: string; when: string }
 export interface ScanPlace { id: string; name: string }
 /** Several articles in a row. IN = arrives, OUT = used, MOVE = changes place. */
 type Mode = "IN" | "OUT" | "MOVE";
@@ -25,7 +29,19 @@ declare global { interface Window { BarcodeDetector?: new (o?: { formats?: strin
 
 const chip = (on: boolean) => cn("h-14 rounded-full border px-5 text-[16px] font-medium select-none", on ? "border-accent/30 bg-accent-soft font-semibold text-accent-ink" : "border-line bg-surface text-ink-2 active:bg-subtle");
 
-export function ScanScreen({ products, codes: initialCodes, places }: { products: ScanProduct[]; codes: ScanCode[]; places: ScanPlace[] }) {
+/** "Crème fraîche" is found by typing "creme". */
+const plain = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+export function ScanScreen({ products, codes: initialCodes, places, recent }: { products: ScanProduct[]; codes: ScanCode[]; places: ScanPlace[]; recent: Recent[] }) {
+  // A server action, not router.refresh(): without a connection, router.refresh() reloads the page and loses the screen.
+  const [, startFresh] = useTransition();
+  const fresh = useCallback(() => startFresh(async () => { try { await freshStock(); } catch { /* no connection: keep the figures shown */ } }), []);
+  // Another tablet or the till may have changed the stock: read it again when this screen comes back in front.
+  useEffect(() => {
+    const again = () => { if (document.visibilityState === "visible") fresh(); };
+    document.addEventListener("visibilitychange", again);
+    return () => document.removeEventListener("visibilitychange", again);
+  }, [fresh]);
   // Moving: where the products leave from, and where they go. Filled by scanning the place labels, or by hand.
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -38,15 +54,21 @@ export function ScanScreen({ products, codes: initialCodes, places }: { products
   const choose = (m: Mode) => { setMode(m); setStarted(true); setMsg(null); setHit(null); setPickOpen(false); };
   const [hit, setHit] = useState<Hit | null>(null);
   const [qty, setQty] = useState("");
+  // Read through a ref: when a reader types its code in the quantity field, the quantity from before is put back here.
+  const qtyNow = useRef("");
+  qtyNow.current = qty;
   const openProduct = (p: ScanProduct, units: number, via?: string) => {
     const asked = String(Math.round((units / p.unitFactor) * 1000) / 1000).replace(".", ",");
     setMsg(null); setPickOpen(false);
     // The same article scanned again: one more pack, in the same department.
     if (hit?.kind === "product" && hit.id === p.id) {
-      const now = Number(qty.replace(",", ".")) || 0;
+      const now = Number(qtyNow.current.replace(",", ".")) || 0;
       setQty(String(Math.round((now + units / p.unitFactor) * 1000) / 1000).replace(".", ","));
       return;
     }
+    // Another article while the first one was not saved: say so, never drop it silently.
+    const left = hit?.kind === "product" ? byId.get(hit.id) : undefined;
+    if (left) setMsg({ ok: false, text: `${left.name} n'a pas été enregistré. Scannez-le encore si besoin.` });
     // Department first, then the article: stay in that department.
     const from = via ?? (hit?.kind === "place" ? hit.id : hit?.kind === "product" ? hit.via : undefined);
     const holds = places.filter((pl) => (p.at[pl.id] ?? 0) > 0);
@@ -56,23 +78,47 @@ export function ScanScreen({ products, codes: initialCodes, places }: { products
   };
   const packOf = (p: ScanProduct) => (p.packUnits > 1 ? p.packUnits : p.unitFactor);
   const closeHit = () => { setMsg(null); setHit(hit?.kind === "product" && hit.via ? { kind: "place", id: hit.via } : null); };
-  const saveOne = (m: "IN" | "OUT", units: number) => start(async () => {
-    if (hit?.kind !== "product") return;
-    const p = byId.get(hit.id)!, pl = places.find((x) => x.id === hit.place)!;
-    const r = await saveScans({ mode: m, placeId: hit.place, lines: [{ productId: p.id, units }] });
-    if (!r.ok) { setMsg({ ok: false, text: r.message }); return; }
-    setHit(hit.via ? { kind: "place", id: hit.via } : null);
-    setMsg({ ok: true, text: `${m === "IN" ? "Entrée" : "Sortie"} enregistrée : ${show(p, units)} de ${p.name}, ${pl.name}. Vous pouvez scanner la suite.` });
+  /** The connection can drop in a kitchen: never lose the screen, and never let someone save twice without checking. */
+  const guard = (job: () => Promise<void>) => start(async () => {
+    try { await job(); } catch { playSound("unknown"); setMsg({ ok: false, text: "Connexion coupée. Avant de recommencer, vérifiez le stock : l'enregistrement est peut-être passé." }); }
   });
+  /** Entrée, Sortie, or Déplacer when `to` is given. */
+  const saveOne = (m: Mode, units: number, to?: string) => guard(async () => {
+    if (hit?.kind !== "product") return;
+    const p = byId.get(hit.id)!, name = (id: string) => places.find((x) => x.id === id)?.name ?? "";
+    const lines = [{ productId: p.id, units }];
+    const r = m === "MOVE" ? await moveScans({ from: hit.place, to, lines }) : await saveScans({ mode: m, placeId: hit.place, lines });
+    if (!r.ok) { playSound("unknown"); setMsg({ ok: false, text: r.message }); return; }
+    playSound("add");
+    setHit(hit.via ? { kind: "place", id: hit.via } : null);
+    setMsg({ ok: true, undo: r.data, text: m === "MOVE" ? `Déplacé : ${show(p, units)} de ${p.name}, ${name(hit.place)} → ${name(to!)}.` : `${m === "IN" ? "Entrée" : "Sortie"} enregistrée : ${show(p, units)} de ${p.name}, ${name(hit.place)}.` });
+  });
+  const back = () => setHit(hit?.kind === "product" && hit.via ? { kind: "place", id: hit.via } : null);
+  const loseOne = (units: number, reason: string, why: string) => guard(async () => {
+    if (hit?.kind !== "product") return;
+    const p = byId.get(hit.id)!;
+    const r = await throwAway({ productId: p.id, placeId: hit.place, units, reason });
+    if (!r.ok) { playSound("unknown"); setMsg({ ok: false, text: r.message }); return; }
+    playSound("add"); back();
+    setMsg({ ok: true, undo: r.data, text: `Perte enregistrée : ${show(p, units)} de ${p.name} (${why.toLowerCase()}).` });
+  });
+  const fixOne = (units: number) => guard(async () => {
+    if (hit?.kind !== "product") return;
+    const p = byId.get(hit.id)!, pl = places.find((x) => x.id === hit.place)?.name ?? "";
+    const r = await fixCount({ productId: p.id, placeId: hit.place, units });
+    if (!r.ok) { playSound("unknown"); setMsg({ ok: false, text: r.message }); return; }
+    playSound("add"); back();
+    setMsg({ ok: true, text: `${r.message} ${p.name}, ${pl} : ${show(p, units)}.` });
+  });
+  const undo = (ids: string[]) => guard(async () => { const r = await undoScan(ids); setMsg({ ok: r.ok, text: r.message }); });
   // Products without a barcode: a list of large buttons, opened on demand.
   const [pickOpen, setPickOpen] = useState(false);
-  const [pickFind, setPickFind] = useState("");
   const [codesOpen, setCodesOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [lines, setLines] = useState<Line[]>([]);
   const [typed, setTyped] = useState("");
-  const [typing, setTyping] = useState(false);
   const [unknown, setUnknown] = useState<string | null>(null);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string; undo?: string[] } | null>(null);
   const [pending, start] = useTransition();
   const input = useRef<HTMLInputElement>(null);
 
@@ -102,16 +148,41 @@ export function ScanScreen({ products, codes: initialCodes, places }: { products
 
   const scanPlace = (pl: ScanPlace) => {
     playSound("scan");
+    // Article first, then the department: it says where the article goes or comes from.
+    if (!started && hit?.kind === "product") { setHit({ ...hit, place: pl.id }); return; }
     if (!started) { setPickOpen(false); setHit({ kind: "place", id: pl.id }); return; }
     if (mode !== "MOVE") setMode("MOVE");
     if (!from) { setFrom(pl.id); setMsg({ ok: true, text: `Départ : ${pl.name}. Scannez maintenant le département d'arrivée.` }); }
     else if (pl.id === from) setMsg({ ok: true, text: `${pl.name} est déjà le département de départ. Scannez celui d'arrivée.` });
     else { setTo(pl.id); setMsg({ ok: true, text: `Arrivée : ${pl.name}. Scannez les produits à déplacer.` }); }
   };
+  /** The tablet keyboard only shows when the field gets the focus again. */
+  const search = (on: boolean) => {
+    setPickOpen(on); setPicked(""); setTyped(""); setMsg(null);
+    if (on && !started) setHit(null);
+    setTimeout(() => { input.current?.blur(); input.current?.focus({ preventScroll: true }); }, 0);
+  };
+  const q = plain(typed);
+  const matches = products.filter((x) => !q || plain(x.name).includes(q));
+  const pick = (x: ScanProduct) => {
+    setTyped("");
+    if (!started) openProduct(x, packOf(x));
+    else if (x.packUnits > 1 && x.packUnits !== x.unitFactor) setPicked(x.id);
+    else { addManual(x, "unit"); setPickOpen(false); }
+  };
+  /** Enter in the field: a code from a reader, or a name typed by hand. */
+  const codeIn = (raw: string) => codeAtEnd(raw, (c) => !!readTag(c) || byCode.has(c));
+  const submit = (raw: string) => {
+    const code = pickOpen ? codeIn(raw) : raw;
+    if (!code) { if (q && matches.length > 0 && !picked) pick(matches[0]); return; }
+    setTyped(""); setPickOpen(false);
+    handle(code);
+  };
   const handle = (raw: string) => {
     const code = clean(raw);
     if (code.length < 3) return;
     setMsg(null);
+    if (!started) fresh(); // always the stock of this very moment
     // Labels printed by the app: a place, or a product.
     const tag = readTag(code);
     if (tag?.kind === "place") {
@@ -147,7 +218,7 @@ export function ScanScreen({ products, codes: initialCodes, places }: { products
     if (active && active !== input.current && ["INPUT", "TEXTAREA", "SELECT"].includes(active.tagName)) return;
     input.current?.focus({ preventScroll: true });
   };
-  useEffect(() => { if (!unknown) input.current?.focus({ preventScroll: true }); }, [unknown, mode, lines.length, started, from, to, hit]);
+  useEffect(() => { if (!unknown) input.current?.focus({ preventScroll: true }); }, [unknown, mode, lines.length, started, from, to, hit, pickOpen]);
 
   // Camera
   const [cam, setCam] = useState(false);
@@ -156,7 +227,10 @@ export function ScanScreen({ products, codes: initialCodes, places }: { products
   const handleRef = useRef(handle);
   handleRef.current = handle;
   const paused = useRef(false);
-  paused.current = !!unknown;
+  // One article at a time on the first screen: the camera waits while its quantity is being entered.
+  paused.current = !!unknown || (!started && hit?.kind === "product");
+  const single = useRef(true);
+  single.current = !started;
   useEffect(() => {
     if (!cam) return;
     // The camera only opens on a secure page (https), never on http://192.168…
@@ -172,8 +246,13 @@ export function ScanScreen({ products, codes: initialCodes, places }: { products
     let seenAt = 0;
     // The same pack stays in front of the camera: count it once every 2 seconds.
     const found = (value: string | undefined) => {
-      if (!value || paused.current || stopped) return;
-      if (value === last && Date.now() - lastAt < 2000) return;
+      if (!value || stopped) return;
+      if (value === last && Date.now() - lastAt < 2000) {
+        // First screen: a label left in front of the camera is one scan, until it goes away. Lists count it again.
+        if (single.current) lastAt = Date.now();
+        return;
+      }
+      if (paused.current) return;
       // One blurry image can give a wrong code: wait until two images in a row agree, and drop codes with a wrong check digit.
       if (!checkDigitOk(clean(value))) return;
       if (value !== seen || Date.now() - seenAt > 1500) { seen = value; seenAt = Date.now(); return; }
@@ -204,32 +283,27 @@ export function ScanScreen({ products, codes: initialCodes, places }: { products
         if (D && formats.includes("ean_13")) native = new D({ formats: formats.filter((x) => ["ean_13", "ean_8", "upc_a", "upc_e", "itf", "code_128", "code_39", "qr_code"].includes(x)) });
       } catch { native = null; }
 
-      if (native) {
-        let stream: MediaStream;
-        try { stream = await navigator.mediaDevices.getUserMedia(constraints); } catch (e) { failed(e); return; }
-        if (stopped) { stream.getTracks().forEach((t) => t.stop()); return; }
-        const v = video.current!;
-        v.srcObject = stream;
-        await v.play().catch(() => {});
-        let timer: ReturnType<typeof setTimeout>;
-        const loop = async () => {
-          if (stopped) return;
-          if (v.readyState >= 2) {
-            try { found((await native!.detect(v))[0]?.rawValue); } catch { /* frame not ready */ }
-          }
-          timer = setTimeout(loop, 200);
-        };
-        loop();
-        cleanup = () => { clearTimeout(timer); stream.getTracks().forEach((t) => t.stop()); };
-      } else {
-        try {
-          const { BrowserMultiFormatReader } = await import("@zxing/browser");
-          const reader = new BrowserMultiFormatReader(undefined, { delayBetweenScanAttempts: 150, delayBetweenScanSuccess: 250 });
-          const controls = await reader.decodeFromConstraints(constraints, video.current!, (result) => { if (result) found(result.getText()); });
-          if (stopped) { controls.stop(); return; }
-          cleanup = () => controls.stop();
-        } catch (e) { failed(e); }
-      }
+      let stream: MediaStream;
+      try { stream = await navigator.mediaDevices.getUserMedia(constraints); } catch (e) { failed(e); return; }
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      cleanup = () => { clearTimeout(timer); stream.getTracks().forEach((t) => t.stop()); };
+      if (stopped) { cleanup(); return; }
+      const v = video.current!;
+      v.srcObject = stream;
+      await v.play().catch(() => {});
+      let read: (v: HTMLVideoElement) => Promise<string | undefined>;
+      try {
+        if (native) { const d = native; read = async (x) => (await d.detect(x))[0]?.rawValue; }
+        else { const r = await createCameraReader(); read = async (x) => r(x); }
+      } catch (e) { cleanup(); failed(e); return; }
+      const loop = async () => {
+        if (stopped) return;
+        if (v.readyState >= 2 && !document.hidden) {
+          try { found(await read(v)); } catch { /* frame not ready */ }
+        }
+        if (!stopped) timer = setTimeout(loop, 150);
+      };
+      loop();
     })();
     return () => { stopped = true; cleanup(); };
   }, [cam]);
@@ -240,10 +314,11 @@ export function ScanScreen({ products, codes: initialCodes, places }: { products
     return c && p ? { l, c, p, units: l.scans * c.unitsPerScan } : null;
   }).filter((r) => r !== null);
 
-  const save = () => start(async () => {
+  const save = () => guard(async () => {
     const list = rows.map((x) => ({ productId: x.p.id, units: x.units }));
     const r = mode === "MOVE" ? await moveScans({ from, to, lines: list }) : await saveScans({ mode, lines: list });
-    setMsg({ ok: r.ok, text: r.message });
+    playSound(r.ok ? "add" : "unknown");
+    setMsg({ ok: r.ok, text: r.message, undo: r.ok ? r.data : undefined });
     if (r.ok) setLines([]);
   });
 
@@ -273,21 +348,20 @@ export function ScanScreen({ products, codes: initialCodes, places }: { products
       )}
 
       <div className={cn("space-y-3", started && mode === "MOVE" && (!from || !to) && "hidden")}>
-      <form onSubmit={(e) => { e.preventDefault(); handle(input.current?.value ?? typed); setTyped(""); }} className="flex flex-wrap gap-2">
+      <form onSubmit={(e) => { e.preventDefault(); submit(input.current?.value ?? typed); }} className="flex flex-wrap gap-2">
         <label className="flex h-16 min-w-0 flex-1 basis-72 items-center gap-3 rounded-2xl border-2 border-accent/50 bg-surface px-4 focus-within:border-accent">
           <ScanBarcode className="size-7 shrink-0 text-accent" />
           <input
             ref={input} value={typed} onChange={(e) => setTyped(e.target.value)} onBlur={() => setTimeout(refocus, 300)}
-            inputMode={typing ? "text" : "none"} autoComplete="off" aria-label="Code-barres"
-            placeholder={typing ? "Tapez le code puis Entrée" : (started ? "Scannez un article…" : "Scannez ici…")}
-            className="h-full min-w-0 flex-1 bg-transparent text-[20px] outline-none placeholder:text-faint"
+            inputMode={pickOpen ? "text" : "none"} autoComplete="off" aria-label={pickOpen ? "Nom ou code de l'article" : "Code-barres"}
+            placeholder={pickOpen ? "Nom ou code…" : "Scannez ici…"}
+            className="h-full min-w-0 flex-1 bg-transparent text-[20px] !outline-none placeholder:text-faint"
           />
         </label>
-        <button type="button" onClick={() => setTyping((t) => !t)} className={cn(chip(typing), "flex items-center gap-2 px-4")} aria-pressed={typing}><Keyboard className="size-5" /> Taper</button>
         <button type="button" onClick={() => { setCamError(null); setCam((c) => !c); }} className={cn(chip(cam), "flex items-center gap-2 px-4")} aria-pressed={cam}>
           {cam ? <CameraOff className="size-5" /> : <Camera className="size-5" />} {cam ? "Arrêter" : "Caméra"}
         </button>
-        <button type="button" onClick={() => { setPickOpen((o) => !o); setPicked(""); setPickFind(""); }} className={cn(chip(pickOpen), "flex items-center gap-2 px-4")} aria-pressed={pickOpen}><ListPlus className="size-5" /> Sans code-barres</button>
+        <button type="button" onClick={() => search(!pickOpen)} className={cn(chip(pickOpen), "flex items-center gap-2 px-4")} aria-pressed={pickOpen}>{pickOpen ? <X className="size-5" /> : <Search className="size-5" />} {pickOpen ? "Fermer" : "Chercher"}</button>
       </form>
       {pickOpen && (
         <div className="rounded-2xl border border-line bg-surface p-3">
@@ -301,69 +375,80 @@ export function ScanScreen({ products, codes: initialCodes, places }: { products
                 <button type="button" onClick={() => setPicked("")} className="h-14 rounded-xl bg-fill px-4 text-[16px] font-semibold active:bg-fill-strong">Autre produit</button>
               </div>
             );
-            const q = pickFind.trim().toLowerCase();
             return (
-              <>
-                <label className="mb-2 flex h-12 items-center gap-2 rounded-xl bg-fill px-3"><Search className="size-5 shrink-0 text-muted" />
-                  <input value={pickFind} onChange={(e) => setPickFind(e.target.value)} placeholder="Chercher le produit" aria-label="Chercher un produit sans code-barres" className="h-full min-w-0 flex-1 bg-transparent text-[17px] outline-none placeholder:text-faint" />
-                </label>
-                <div className="grid max-h-[200px] grid-cols-2 gap-2 overflow-y-auto md:grid-cols-3">
-                  {products.filter((x) => !q || x.name.toLowerCase().includes(q)).map((x) => (
-                    <button type="button" key={x.id} onClick={() => {
-                      if (!started) openProduct(x, packOf(x));
-                      else if (x.packUnits > 1 && x.packUnits !== x.unitFactor) setPicked(x.id);
-                      else { addManual(x, "unit"); setPickOpen(false); }
-                    }} className="min-h-14 rounded-xl bg-fill px-3 py-2 text-left text-[16px] font-medium active:bg-fill-strong"><span className="line-clamp-2">{x.name}</span></button>
-                  ))}
-                </div>
-              </>
+              <div className="grid max-h-[min(400px,44dvh)] grid-cols-2 gap-2 overflow-y-auto md:grid-cols-3">
+                {matches.map((x) => (
+                  <button type="button" key={x.id} onClick={() => pick(x)} className="flex min-h-[68px] items-center gap-2.5 rounded-xl bg-fill px-3 py-2 text-left active:bg-fill-strong">
+                    <FamilyIcon name={x.family} article={x.name} />
+                    <span className="min-w-0 flex-1"><span className="line-clamp-2 text-[16px] font-medium leading-tight">{x.name}</span><span className="num text-[14px] text-muted">{show(x, x.stock)}</span><Level stock={x.stock} min={x.min} max={x.max} className="mt-1 h-1.5" /></span>
+                  </button>
+                ))}
+                {matches.length === 0 && <p className="col-span-full px-2 py-5 text-[16px] text-muted">Aucun article ne correspond à « {typed} ».</p>}
+              </div>
             );
           })()}
         </div>
       )}
       {camError && <p role="alert" className="rounded-xl bg-warn-soft px-4 py-3 text-[16px] text-warn">{camError}</p>}
       {cam && (
-        <div className="relative overflow-hidden rounded-2xl bg-black">
-          <video ref={video} playsInline muted className="mx-auto max-h-[38dvh] w-full object-cover" />
-          <div className="pointer-events-none absolute inset-x-[12%] top-1/2 h-0.5 -translate-y-1/2 bg-red-500/80" />
-          <p className="absolute inset-x-0 bottom-2 text-center text-[15px] text-white/90">Placez le code-barres sur la ligne rouge</p>
+        <div className={cn("relative overflow-hidden rounded-2xl bg-black", !started && hit?.kind === "product" && "absolute size-px opacity-0")}>
+          <video ref={video} playsInline muted className={cn("mx-auto w-full object-cover", !started && hit ? "h-[120px]" : "max-h-[38dvh]")} />
+          <div className="pointer-events-none absolute left-1/2 top-1/2 h-[56%] w-[min(420px,64%)] -translate-x-1/2 -translate-y-1/2 rounded-2xl border-[3px] border-white shadow-[0_0_0_999px_rgb(0_0_0/0.35)]" />
+          {!hit && <p className="absolute inset-x-0 bottom-2 text-center text-[16px] font-semibold text-white">Placez le code-barres dans le cadre</p>}
         </div>
       )}
 
-      {msg && <p role="status" className={cn("rounded-xl px-4 py-3 text-[16px] font-medium", msg.ok ? "bg-ok-soft text-ok" : "bg-bad-soft text-bad")}>{msg.text}</p>}
+      {msg && (
+        <div className={cn("flex items-center gap-3 rounded-xl px-4 py-2.5 text-[16px] font-medium", msg.ok ? "bg-ok-soft text-ok" : "bg-bad-soft text-bad")}>
+          <p role="status" className="min-w-0 flex-1">{msg.text}</p>
+          {msg.undo && <button type="button" disabled={pending} onClick={() => undo(msg.undo!)} className="flex h-12 shrink-0 items-center gap-2 rounded-full bg-surface px-5 text-[16px] font-semibold text-ink active:bg-subtle disabled:opacity-50"><Undo2 className="size-5" /> Annuler</button>}
+        </div>
+      )}
 
       {!started && hit?.kind === "place" && (() => {
         const pl = places.find((x) => x.id === hit.id);
-        return pl && <PlaceCard place={pl} products={products} onPick={(p) => openProduct(p, p.unitFactor, pl.id)} onMove={() => { choose("MOVE"); setFrom(pl.id); setTo(""); }} onClose={closeHit} />;
+        return pl && <PlaceCard place={pl} products={products} onPick={(p) => openProduct(p, packOf(p), pl.id)} onMove={() => { choose("MOVE"); setFrom(pl.id); setTo(""); }} onClose={closeHit} />;
       })()}
       {!started && hit?.kind === "product" && (() => {
         const p = byId.get(hit.id);
-        return p && <ProductCard product={p} places={places} placeId={hit.place} scanUnits={packOf(p) === hit.units || hit.units !== p.unitFactor ? hit.units : packOf(p)} qty={qty} pending={pending}
-          onPlace={(id) => setHit({ ...hit, place: id })} onQty={setQty} onScan={(code) => { setQty(""); handle(code); }} onSave={saveOne} onClose={closeHit} onQtyBlur={() => setTimeout(refocus, 300)} />;
+        return p && <ProductCard key={p.id} product={p} places={places} placeId={hit.place} scanUnits={packOf(p) === hit.units || hit.units !== p.unitFactor ? hit.units : packOf(p)} qty={qty} pending={pending} codeIn={codeIn}
+          onPlace={(id) => setHit({ ...hit, place: id })} onQty={setQty} onScan={(code, before) => { qtyNow.current = before; setQty(before); handle(code); }} onSave={saveOne} onLoss={loseOne} onFix={fixOne} onClose={closeHit} onQtyBlur={() => setTimeout(refocus, 300)} />;
       })()}
       {!started && !hit && !pickOpen && (
         <>
-          <section className="rounded-2xl bg-surface p-4 shadow-card">
+          {!moreOpen && <section className="rounded-2xl bg-surface p-4 shadow-card">
             <h2 className="mb-3 text-[18px] font-semibold">Que reste-t-il dans…</h2>
             <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
               {places.map((pl) => {
-                const c = products.filter((p) => Math.abs(p.at[pl.id] ?? 0) > 1e-9).length;
+                const here = products.filter((p) => Math.abs(p.at[pl.id] ?? 0) > 1e-9);
+                const c = here.length, low = here.filter(isLow).length;
                 return (
-                  <button type="button" key={pl.id} onClick={() => { setMsg(null); setHit({ kind: "place", id: pl.id }); }} className="min-h-[76px] rounded-xl bg-fill px-4 py-2 text-left active:bg-fill-strong">
-                    <span className="block text-[17px] font-semibold leading-tight">{pl.name}</span><span className="text-[15px] text-muted">{c === 0 ? "Vide" : `${c} article${c > 1 ? "s" : ""}`}</span>
+                  <button type="button" key={pl.id} onClick={() => { setMsg(null); setHit({ kind: "place", id: pl.id }); }} className="flex min-h-[104px] flex-col items-start rounded-2xl bg-fill px-3.5 py-3 text-left active:bg-fill-strong">
+                    <PlaceIcon name={pl.name} className="mb-1.5" />
+                    <span className="block text-[17px] font-semibold leading-tight">{pl.name}</span>
+                    <span className="mt-0.5 text-[15px] text-muted">{c === 0 ? "Vide" : `${c} article${c > 1 ? "s" : ""}`}{low > 0 && <b className="font-semibold text-warn"> · {low} à racheter</b>}</span>
                   </button>
                 );
               })}
             </div>
-          </section>
+          </section>}
+          {!moreOpen && !msg && recent.length > 0 && (
+            <section className="rounded-2xl bg-surface px-4 py-2.5 shadow-card">
+              <h2 className="mb-0 text-[18px] font-semibold">Derniers gestes</h2>
+              <ul>{recent.map((r) => <RecentRow key={r.id} r={r} pending={pending} onUndo={() => undo([r.id])} />)}</ul>
+            </section>
+          )}
+          <button type="button" onClick={() => { setMoreOpen((o) => !o); setCodesOpen(false); }} aria-expanded={moreOpen} className="h-12 rounded-full px-4 text-[16px] font-semibold text-ink-2 active:bg-fill">{moreOpen ? "Moins d'options" : "Plus d'options"}</button>
+          {moreOpen && (
           <section className="rounded-2xl bg-surface p-4 shadow-card">
-            <h2 className="mb-3 text-[18px] font-semibold">Plusieurs articles à la fois</h2>
+            <h2 className="mb-3 text-[18px] font-semibold">Pour plusieurs articles d'un coup</h2>
             <div className="grid grid-cols-3 gap-2">
               {([["IN", "Entrées", <ArrowDownToLine key="i" className="size-6" />], ["OUT", "Sorties", <ArrowUpFromLine key="i" className="size-6" />], ["MOVE", "Déplacer", <ArrowLeftRight key="i" className="size-6" />]] as const).map(([m, title, icon]) => (
                 <button type="button" key={m} onClick={() => choose(m)} className="flex min-h-[64px] items-center justify-center gap-2.5 rounded-xl bg-fill px-3 text-[17px] font-semibold active:bg-fill-strong"><span className="text-accent">{icon}</span>{title}</button>
               ))}
             </div>
           </section>
+          )}
         </>
       )}
 
@@ -399,8 +484,8 @@ export function ScanScreen({ products, codes: initialCodes, places }: { products
 
       </div>
 
-      {!hit && <button type="button" onClick={() => setCodesOpen((o) => !o)} aria-expanded={codesOpen} className="h-11 text-[15px] text-muted underline-offset-4 active:underline">{codesOpen ? "Masquer les codes-barres enregistrés" : "Voir les codes-barres enregistrés"}</button>}
-      {codesOpen && !hit && <>
+      {!hit && !started && moreOpen && <button type="button" onClick={() => setCodesOpen((o) => !o)} aria-expanded={codesOpen} className="h-11 text-[15px] text-muted underline-offset-4 active:underline">{codesOpen ? "Masquer les codes-barres enregistrés" : "Voir les codes-barres enregistrés"}</button>}
+      {codesOpen && !hit && !started && moreOpen && <>
       <KnownCodes codes={codes} byId={byId} onRemove={(id) => { setCodes((cs) => cs.filter((c) => c.id !== id)); setLines((ls) => ls.filter((l) => l.codeId !== id)); }} />
       </>}
 
@@ -412,6 +497,31 @@ export function ScanScreen({ products, codes: initialCodes, places }: { products
         />
       )}
     </div>
+  );
+}
+
+const KIND = { IN: ["Entrée", ArrowDownToLine], OUT: ["Sortie", ArrowUpFromLine], MOVE: ["Déplacé", ArrowLeftRight], LOSS: ["Jeté", Trash2], FIX: ["Corrigé", Check] } as const;
+
+/** Two touches to cancel an older action: the first asks, the second does it. */
+function RecentRow({ r, pending, onUndo }: { r: Recent; pending: boolean; onUndo: () => void }) {
+  const [sure, setSure] = useState(false);
+  // The question goes away by itself. Not on blur: the scan field takes the focus back at once.
+  useEffect(() => {
+    if (!sure) return;
+    const t = setTimeout(() => setSure(false), 5000);
+    return () => clearTimeout(t);
+  }, [sure]);
+  const [label, Icon] = KIND[r.kind];
+  return (
+    <li className="flex min-h-[52px] items-center gap-3 border-b border-line/70 last:border-0">
+      <Icon className="size-5 shrink-0 text-muted" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-[16px] font-medium">{label} <span className="num font-bold">{r.quantity}</span> · {r.product}</div>
+        <div className="truncate text-[14px] text-muted">{r.where} · {r.when}</div>
+      </div>
+      <button type="button" disabled={pending} onClick={() => { if (sure) { setSure(false); onUndo(); } else setSure(true); }}
+        className={cn("flex h-12 shrink-0 items-center gap-2 rounded-full px-4 text-[15px] font-semibold disabled:opacity-50", sure ? "bg-bad text-white" : "bg-fill active:bg-fill-strong")}><Undo2 className="size-4" /> {sure ? "Oui, annuler" : "Annuler"}</button>
+    </li>
   );
 }
 

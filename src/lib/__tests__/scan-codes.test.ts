@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkDigitOk, clean } from "../scan-codes";
+import { checkDigitOk, clean, codeAtEnd } from "../scan-codes";
 
 describe("scanned codes", () => {
   it("accepts real shop barcodes and refuses one wrong digit", () => {
@@ -16,5 +16,15 @@ describe("scanned codes", () => {
     expect(clean("'àà-\"_&\"\"\"ç\"&")).toBe("4006381333931");
     expect(clean("TP&Q\"B'C(D")).toBe("TP1A3B4C5D");
     expect(clean(" 4006381333931\r")).toBe("4006381333931");
+  });
+
+  it("finds the code after letters or figures already typed", () => {
+    const known = (c: string) => ["TPF18F558E", "6111111111117"].includes(c);
+    expect(codeAtEnd("TPF18F558E", known)).toBe("TPF18F558E");
+    expect(codeAtEnd("pouTPF18F558E", known)).toBe("TPF18F558E");
+    expect(codeAtEnd("56111111111117", known)).toBe("6111111111117");
+    expect(codeAtEnd("lait5449000000996", known)).toBe("5449000000996");
+    expect(codeAtEnd("poulet", known)).toBeNull();
+    expect(codeAtEnd("12,5", known)).toBeNull();
   });
 });

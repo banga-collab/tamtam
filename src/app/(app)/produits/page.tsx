@@ -1,7 +1,8 @@
 import { asc, eq } from "drizzle-orm";
-import { ChevronRight, ScanBarcode, Search, ShoppingBasket, Tags, ArrowLeftRight } from "lucide-react";
+import { ScanBarcode, Search, ShoppingBasket, Tags, ArrowLeftRight } from "lucide-react";
 import Link from "next/link";
-import { Badge, Card, Empty, LinkButton, PageHeader } from "@/components/ui/primitives";
+import { Card, Empty, LinkButton, PageHeader } from "@/components/ui/primitives";
+import { FamilyIcon, Level } from "@/components/ui/stock-visuals";
 import { categories, suppliers } from "@/db/schema";
 import { cn } from "@/lib/cn";
 import { mad, qty } from "@/lib/format";
@@ -84,22 +85,22 @@ export default async function ProduitsPage({ searchParams }: PageProps<"/produit
             action={all.length > 0 ? <LinkButton href="/produits">Enlever les filtres</LinkButton> : undefined}
           />
         ) : (
-          <ul>
+          <ul className="grid gap-2.5 p-4 md:max-h-[max(300px,calc(100dvh-524px))] md:grid-cols-2 md:overflow-y-auto">
             {rows.map((p) => (
-              <li key={p.id} className="border-b border-line/70 last:border-0">
-                <Link href={`/produits/${p.id}`} className="flex items-center gap-4 px-5 py-3.5 hover:bg-subtle/50">
-                  <span className={cn("size-2.5 shrink-0 rounded-full", p.status === "out" ? "bg-bad" : p.status === "low" ? "bg-accent" : "bg-ok/60")} />
+              <li key={p.id}>
+                <Link href={`/produits/${p.id}`} className="flex h-full items-center gap-3 rounded-2xl border border-line px-3.5 py-3 hover:bg-subtle/50 active:bg-fill">
+                  <FamilyIcon name={p.category} article={p.name} className="size-11" />
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-[16px] font-medium">{p.name}</div>
-                    <div className="truncate font-sans text-[14px] text-muted">{p.category}{p.supplier ? ` · ${p.supplier}` : ""}</div>
+                    <div className="truncate text-[16px] font-semibold">{p.name}</div>
+                    <Level stock={p.quantity} min={p.minStock} max={p.maxStock} className="my-1.5" />
+                    <div className={cn("truncate text-[14px] text-muted", p.status === "low" && "font-semibold text-warn", p.status === "out" && "font-semibold text-bad")}>
+                      {p.quantity < 0 ? "Vendu sans achat saisi" : p.status === "out" ? "Rupture" : p.status === "low" ? "Stock bas" : p.daysLeft !== null && p.daysLeft < 60 ? `Encore ${Math.max(1, Math.floor(p.daysLeft))} jour${p.daysLeft >= 2 ? "s" : ""}` : p.category}
+                    </div>
                   </div>
-                  {p.status !== "ok" && <Badge tone={p.status === "out" ? "bad" : "accent"} className="max-sm:hidden">{p.status === "out" ? "Rupture" : "Stock bas"}</Badge>}
-                  <div className="w-28 shrink-0 text-right">
-                    <div className={cn("num text-[16px] font-semibold", p.status === "out" && "text-bad")}>{qty(p.quantity, p.unit)}</div>
-                    {p.quantity < 0 && <div className="text-[12.5px] text-bad">Vendu sans achat saisi</div>}
-                    <div className="num text-[13px] text-muted">{mad(p.value)}</div>
+                  <div className="shrink-0 text-right">
+                    <div className={cn("num text-[17px] font-bold", p.status === "out" && "text-bad")}>{qty(p.quantity, p.unit)}</div>
+                    <div className="num text-[14px] text-muted">{mad(p.value)}</div>
                   </div>
-                  <ChevronRight className="size-4 shrink-0 text-faint" />
                 </Link>
               </li>
             ))}

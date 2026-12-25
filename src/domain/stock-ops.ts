@@ -64,18 +64,26 @@ export type RemovalReason = "USED" | "EXPIRED" | "SPOILED" | "PREPARATION" | "OV
 export async function removeStock(
   db: Database,
   actor: Actor,
-  input: { productId: string; quantity: number; reason: RemovalReason; notes?: string; occurredAt?: Date },
+  input: { productId: string; quantity: number; reason: RemovalReason; notes?: string; occurredAt?: Date; /** take it from this place only */ placeId?: string },
 ) {
   if (!(input.quantity > 0)) throw new StockError("La quantité doit être positive");
   const p = await loadProduct(db, actor.organizationId, input.productId);
   if (input.quantity > p.quantity + 1e-9) {
     throw new StockError("Impossible de sortir plus que le stock disponible. Corrigez d'abord le stock si le compte est faux.");
   }
+  if (input.placeId) {
+    const [place] = await db.select({ name: locations.name, q: stockBalances.quantity }).from(locations)
+      .leftJoin(stockBalances, and(eq(stockBalances.locationId, locations.id), eq(stockBalances.productId, p.id)))
+      .where(and(eq(locations.id, input.placeId), eq(locations.organizationId, actor.organizationId), eq(locations.isActive, true)));
+    if (!place) throw new StockError("Département introuvable");
+    if (input.quantity > Number(place.q ?? 0) + 1e-9) throw new StockError(`Il n'y a pas assez de « ${p.name} » dans « ${place.name} ».`);
+  }
+  const locationId = input.placeId ?? p.locationId;
   const type: MovementType = input.reason === "USED" ? "MANUAL_CONSUMPTION" : input.reason === "BROKEN" ? "BREAKAGE" : "WASTE";
   let sourceId: string | undefined;
   if (type !== "MANUAL_CONSUMPTION") {
     const [w] = await db.insert(wasteRecords).values({
-      organizationId: actor.organizationId, restaurantId: actor.restaurantId, productId: p.id, locationId: p.locationId,
+      organizationId: actor.organizationId, restaurantId: actor.restaurantId, productId: p.id, locationId,
       quantity: String(input.quantity), reason: input.reason as Exclude<RemovalReason, "USED">,
       estimatedLoss: String(round4(input.quantity * Number(p.avgCost))), responsibleUserId: actor.userId,
       occurredAt: input.occurredAt ?? new Date(), notes: input.notes,
@@ -83,7 +91,7 @@ export async function removeStock(
     sourceId = w.id;
   }
   const [m] = await postMovements(db, [{
-    ...actor, productId: p.id, locationId: p.locationId, type, quantity: -input.quantity,
+    ...actor, productId: p.id, locationId, exact: !!input.placeId, type, quantity: -input.quantity,
     occurredAt: input.occurredAt, reference: input.notes || undefined, notes: input.notes,
     sourceType: type === "MANUAL_CONSUMPTION" ? "MANUAL" : "WASTE", sourceId,
   }]);
@@ -108,7 +116,7 @@ export async function adjustToCount(
 }
 
 /** Movements a person entered by hand. Only these can be cancelled from the screen. */
-const CANCELLABLE_SOURCES = ["MANUAL", "WASTE", "COUNT", "OPENING", "TRANSFER"];
+export const CANCELLABLE_SOURCES = ["MANUAL", "WASTE", "COUNT", "OPENING", "TRANSFER", "SCAN"];
 
 /**
  * Annuler une saisie : écrit le mouvement inverse (l'historique reste intact).
@@ -149,4 +157,11 @@ export async function cancelMovement(db: Database, actor: Actor, movementId: str
   }
   if (m.sourceType === "WASTE" && m.sourceId) await db.delete(wasteRecords).where(eq(wasteRecords.id, m.sourceId));
   return rev;
+}
+
+/** Cancel everything one save wrote, all or nothing. */
+export async function cancelMany(db: Database, actor: Actor, movementIds: string[]) {
+  await db.transaction(async (tx) => {
+    for (const id of movementIds) await cancelMovement(tx as unknown as Database, actor, id);
+  });
 }

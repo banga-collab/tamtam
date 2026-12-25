@@ -6,7 +6,7 @@ import { createDb, type Database } from "@/db/client";
 import * as s from "@/db/schema";
 import { applyScans, cleanCode, saveBarcode } from "../barcodes";
 import { StockError } from "../stock";
-import { loadProduct, receiveStock, type Actor } from "../stock-ops";
+import { cancelMany, loadProduct, receiveStock, removeStock, type Actor } from "../stock-ops";
 import { placeBalances } from "../stock-places";
 
 let db: Database;
@@ -72,5 +72,28 @@ describe("barcode scanning", () => {
     const [resto] = await db.insert(s.restaurants).values({ organizationId: org.id, name: "A" }).returning();
     const [loc] = await db.insert(s.locations).values({ organizationId: org.id, restaurantId: resto.id, name: "Ailleurs" }).returning();
     await expect(applyScans(db, actor, "IN", [{ productId: water, units: 1 }], loc.id)).rejects.toThrow(StockError);
+  });
+
+  it("cancels a whole save, all or nothing, and only once", async () => {
+    const before = await stock();
+    const moves = await applyScans(db, actor, "IN", [{ productId: water, units: 7 }]);
+    await expect(cancelMany(db, actor, [moves[0].id, "00000000-0000-4000-8000-000000000000"])).rejects.toThrow(StockError);
+    expect(await stock()).toBe(before + 7); // the good line was not cancelled alone
+    await cancelMany(db, actor, [moves[0].id]);
+    expect(await stock()).toBe(before);
+    await expect(cancelMany(db, actor, [moves[0].id])).rejects.toThrow(StockError);
+  });
+
+  it("a loss is taken from the chosen department only, and can be cancelled with its record", async () => {
+    const at = async () => Object.fromEntries((await placeBalances(db, actor.organizationId, water)).map((p) => [p.name, p.quantity]));
+    const frigo = (await placeBalances(db, actor.organizationId, water)).find((p) => p.name === "Frigo")!;
+    const before = await at();
+    await expect(removeStock(db, actor, { productId: water, quantity: before.Frigo + 1, reason: "EXPIRED", placeId: frigo.locationId })).rejects.toThrow(/Frigo/);
+    const m = await removeStock(db, actor, { productId: water, quantity: 2, reason: "EXPIRED", placeId: frigo.locationId });
+    expect(await at()).toEqual({ ...before, Frigo: before.Frigo - 2 });
+    expect((await db.select().from(s.wasteRecords)).at(-1)?.locationId).toBe(frigo.locationId);
+    await cancelMany(db, actor, [m.id]);
+    expect(await at()).toEqual(before);
+    expect(await db.select().from(s.wasteRecords)).toHaveLength(0);
   });
 });
