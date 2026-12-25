@@ -22,16 +22,16 @@ const G: [RegExp, Guide][] = [
     tip: "Le chiffre du jour bouge à chaque vente : il est complet le soir.",
   }],
   [/^\/scanner/, {
-    goal: "Faire entrer, sortir ou déplacer du stock en scannant.",
+    goal: "Voir ce qui reste, et faire entrer ou sortir un article en le scannant.",
     steps: [
-      "Touchez ce que vous faites : « Ça arrive », « C'est utilisé », « Ça change de lieu » ou « Voir un produit ».",
-      "Pour changer de lieu : touchez le lieu de départ, puis le lieu d'arrivée. Vous pouvez aussi scanner leurs étiquettes.",
-      "Scannez chaque produit. Un scan compte un pack ou une pièce.",
+      "Scannez un département : la liste de ce qui reste dedans s'affiche.",
+      "Scannez un article : choisissez le département et la quantité.",
+      "Touchez « Entrée » si l'article arrive, « Sortie » s'il est utilisé. C'est enregistré.",
+      "Scannez deux fois le même article : la quantité augmente d'un pack.",
       "Pas de code-barres ? Touchez « Sans code-barres », puis le produit.",
-      "Vérifiez la liste, puis touchez le grand bouton orange.",
-      "« Code mal lu » : le lecteur s'est trompé d'un chiffre. Scannez encore.",
+      "Beaucoup d'articles ? Utilisez « Plusieurs articles à la fois », en bas.",
     ],
-    tip: "Les étiquettes des lieux et des produits s'impriment avec le bouton « Étiquettes ».",
+    tip: "« Code mal lu » : le lecteur s'est trompé d'un chiffre. Scannez encore.",
   }],
   [/^\/deplacer/, {
     goal: "Changer un produit de lieu, sans scanner.",

@@ -7,6 +7,7 @@ import * as s from "@/db/schema";
 import { applyScans, cleanCode, saveBarcode } from "../barcodes";
 import { StockError } from "../stock";
 import { loadProduct, receiveStock, type Actor } from "../stock-ops";
+import { placeBalances } from "../stock-places";
 
 let db: Database;
 let actor: Actor;
@@ -53,5 +54,23 @@ describe("barcode scanning", () => {
     expect(await stock()).toBe(25);
     await expect(applyScans(db, actor, "OUT", [{ productId: water, units: 26 }])).rejects.toThrow(StockError);
     expect(await stock()).toBe(25);
+  });
+
+  it("with a department: enters and leaves that department only", async () => {
+    const [frigo] = await db.insert(s.locations).values({ ...actor, name: "Frigo" }).returning();
+    await applyScans(db, actor, "IN", [{ productId: water, units: 5 }], frigo.id);
+    expect(await stock()).toBe(30);
+    // 25 are in the reserve, 5 in the fridge: 6 cannot leave the fridge, and nothing is taken elsewhere.
+    await expect(applyScans(db, actor, "OUT", [{ productId: water, units: 6 }], frigo.id)).rejects.toThrow(/Frigo/);
+    await applyScans(db, actor, "OUT", [{ productId: water, units: 2 }], frigo.id);
+    const places = Object.fromEntries((await placeBalances(db, actor.organizationId, water)).map((p) => [p.name, p.quantity]));
+    expect(places).toEqual({ "Réserve": 25, Frigo: 3 });
+  });
+
+  it("refuses a department of another restaurant group", async () => {
+    const [org] = await db.insert(s.organizations).values({ name: "Autre" }).returning();
+    const [resto] = await db.insert(s.restaurants).values({ organizationId: org.id, name: "A" }).returning();
+    const [loc] = await db.insert(s.locations).values({ organizationId: org.id, restaurantId: resto.id, name: "Ailleurs" }).returning();
+    await expect(applyScans(db, actor, "IN", [{ productId: water, units: 1 }], loc.id)).rejects.toThrow(StockError);
   });
 });

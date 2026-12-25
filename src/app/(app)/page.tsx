@@ -1,4 +1,4 @@
-import { Banknote, Boxes, ReceiptText, ShoppingCart, TrendingDown, TrendingUp } from "lucide-react";
+import { Banknote, Boxes, ReceiptText, ScanBarcode, ShoppingCart, TrendingDown, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { NAV } from "@/components/shell/nav";
@@ -68,7 +68,10 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
           <h1 className="font-[family-name:var(--font-display)] text-[30px] font-bold leading-[1.1] tracking-[-0.022em] md:text-[34px]">Bonjour, <span className="brand-text">{user.name.split(" ")[0]}</span></h1>
           <p className="mt-1.5 text-[16px] text-muted"><span className="inline-block first-letter:uppercase">{dateLong(new Date())}</span></p>
         </div>
-        <Segmented active={range.key} items={RANGES.map((r) => ({ key: r.key, label: r.label, href: `/?range=${r.key}` }))} />
+        <div className="flex flex-wrap items-center gap-3">
+          {ctx.can("stock") && <Link href="/scanner" className="flex h-14 items-center gap-2.5 rounded-full bg-night px-6 text-[17px] font-semibold text-white active:opacity-90"><ScanBarcode className="size-6" /> Scanner</Link>}
+          <Segmented active={range.key} items={RANGES.map((r) => ({ key: r.key, label: r.label, href: `/?range=${r.key}` }))} />
+        </div>
       </div>
 
       {/* 1 — Le résultat : la grande carte */}

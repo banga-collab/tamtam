@@ -1,40 +1,69 @@
 "use client";
 
 import { playSound, unlockSound } from "@/lib/sound";
-import { ArrowRight, Camera, CameraOff, Keyboard, Minus, Plus, ScanBarcode, Trash2, X, ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, Eye, Search, ListPlus, Check } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { ArrowRight, Camera, CameraOff, Keyboard, Minus, Plus, ScanBarcode, Trash2, X, ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, Search, ListPlus, Check } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { cn } from "@/lib/cn";
 import { findByTag, readTag } from "@/lib/tags";
 import { checkDigitOk, clean } from "@/lib/scan-codes";
 import { addBarcode, moveScans, removeBarcode, saveScans } from "./actions";
+import { fmt, one, PlaceCard, ProductCard, show } from "./scan-cards";
 
-export interface ScanProduct { id: string; name: string; unitLabel: string; unitFactor: number; pack: string; packUnits: number; stock: number }
+export interface ScanProduct { id: string; name: string; unitLabel: string; unitFactor: number; pack: string; packUnits: number; stock: number; /** main place */ main: string; /** stock of each place, in stock units */ at: Record<string, number> }
 export interface ScanCode { id: string; code: string; productId: string; unitsPerScan: number; label: string }
 
 export interface ScanPlace { id: string; name: string }
-/** IN = arrives, OUT = used, MOVE = changes place, INFO = just look at the product. */
-type Mode = "IN" | "OUT" | "MOVE" | "INFO";
+/** Several articles in a row. IN = arrives, OUT = used, MOVE = changes place. */
+type Mode = "IN" | "OUT" | "MOVE";
+/** What was just scanned on the first screen. `via` = the department the article was opened from. */
+type Hit = { kind: "place"; id: string } | { kind: "product"; id: string; units: number; place: string; via?: string };
 interface Line { codeId: string; scans: number }
 
 // Chrome on Android reads barcodes from the camera; other browsers may not.
 interface Detector { detect(source: HTMLVideoElement): Promise<{ rawValue: string }[]> }
 declare global { interface Window { BarcodeDetector?: new (o?: { formats?: string[] }) => Detector } }
 
-/** "pièces" → "pièce" after the number 1; kg and L stay as they are. */
-const one = (unit: string) => unit.replace(/s$/, "");
-const fmt = (v: number) => v.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 const chip = (on: boolean) => cn("h-14 rounded-full border px-5 text-[16px] font-medium select-none", on ? "border-accent/30 bg-accent-soft font-semibold text-accent-ink" : "border-line bg-surface text-ink-2 active:bg-subtle");
+
 export function ScanScreen({ products, codes: initialCodes, places }: { products: ScanProduct[]; codes: ScanCode[]; places: ScanPlace[] }) {
-  const router = useRouter();
   // Moving: where the products leave from, and where they go. Filled by scanning the place labels, or by hand.
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [codes, setCodes] = useState(initialCodes);
   const [mode, setMode] = useState<Mode>("IN");
-  // First the person says what they are doing; only then does the scan screen show.
+  const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  // First screen: scan a department to see what is left in it, or an article to add or take some.
+  // `started` = the other way of working, a list of several articles saved together.
   const [started, setStarted] = useState(false);
-  const choose = (m: Mode) => { setMode(m); setStarted(true); setMsg(null); };
+  const choose = (m: Mode) => { setMode(m); setStarted(true); setMsg(null); setHit(null); setPickOpen(false); };
+  const [hit, setHit] = useState<Hit | null>(null);
+  const [qty, setQty] = useState("");
+  const openProduct = (p: ScanProduct, units: number, via?: string) => {
+    const asked = String(Math.round((units / p.unitFactor) * 1000) / 1000).replace(".", ",");
+    setMsg(null); setPickOpen(false);
+    // The same article scanned again: one more pack, in the same department.
+    if (hit?.kind === "product" && hit.id === p.id) {
+      const now = Number(qty.replace(",", ".")) || 0;
+      setQty(String(Math.round((now + units / p.unitFactor) * 1000) / 1000).replace(".", ","));
+      return;
+    }
+    // Department first, then the article: stay in that department.
+    const from = via ?? (hit?.kind === "place" ? hit.id : hit?.kind === "product" ? hit.via : undefined);
+    const holds = places.filter((pl) => (p.at[pl.id] ?? 0) > 0);
+    const place = from ?? (places.some((pl) => pl.id === p.main) && ((p.at[p.main] ?? 0) > 0 || holds.length === 0) ? p.main : holds[0]?.id ?? places[0]?.id ?? "");
+    setHit({ kind: "product", id: p.id, units, place, via: from });
+    setQty(asked);
+  };
+  const packOf = (p: ScanProduct) => (p.packUnits > 1 ? p.packUnits : p.unitFactor);
+  const closeHit = () => { setMsg(null); setHit(hit?.kind === "product" && hit.via ? { kind: "place", id: hit.via } : null); };
+  const saveOne = (m: "IN" | "OUT", units: number) => start(async () => {
+    if (hit?.kind !== "product") return;
+    const p = byId.get(hit.id)!, pl = places.find((x) => x.id === hit.place)!;
+    const r = await saveScans({ mode: m, placeId: hit.place, lines: [{ productId: p.id, units }] });
+    if (!r.ok) { setMsg({ ok: false, text: r.message }); return; }
+    setHit(hit.via ? { kind: "place", id: hit.via } : null);
+    setMsg({ ok: true, text: `${m === "IN" ? "Entrée" : "Sortie"} enregistrée : ${show(p, units)} de ${p.name}, ${pl.name}. Vous pouvez scanner la suite.` });
+  });
   // Products without a barcode: a list of large buttons, opened on demand.
   const [pickOpen, setPickOpen] = useState(false);
   const [pickFind, setPickFind] = useState("");
@@ -61,7 +90,6 @@ export function ScanScreen({ products, codes: initialCodes, places }: { products
     setMsg(null);
     addScan(id);
   };
-  const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
 
   const addScan = (codeId: string, d = 1) => setLines((ls) => {
     const i = ls.findIndex((l) => l.codeId === codeId);
@@ -74,10 +102,10 @@ export function ScanScreen({ products, codes: initialCodes, places }: { products
 
   const scanPlace = (pl: ScanPlace) => {
     playSound("scan");
+    if (!started) { setPickOpen(false); setHit({ kind: "place", id: pl.id }); return; }
     if (mode !== "MOVE") setMode("MOVE");
-    setStarted(true);
-    if (!from) { setFrom(pl.id); setMsg({ ok: true, text: `Départ : ${pl.name}. Scannez maintenant le lieu d'arrivée.` }); }
-    else if (pl.id === from) setMsg({ ok: true, text: `${pl.name} est déjà le lieu de départ. Scannez le lieu d'arrivée.` });
+    if (!from) { setFrom(pl.id); setMsg({ ok: true, text: `Départ : ${pl.name}. Scannez maintenant le département d'arrivée.` }); }
+    else if (pl.id === from) setMsg({ ok: true, text: `${pl.name} est déjà le département de départ. Scannez celui d'arrivée.` });
     else { setTo(pl.id); setMsg({ ok: true, text: `Arrivée : ${pl.name}. Scannez les produits à déplacer.` }); }
   };
   const handle = (raw: string) => {
@@ -88,18 +116,20 @@ export function ScanScreen({ products, codes: initialCodes, places }: { products
     const tag = readTag(code);
     if (tag?.kind === "place") {
       const pl = findByTag(places, tag.key);
-      if (pl) scanPlace(pl); else { playSound("unknown"); setMsg({ ok: false, text: "Cette étiquette de lieu n'existe plus. Imprimez-en une nouvelle dans « Étiquettes »." }); }
+      if (pl) scanPlace(pl); else { playSound("unknown"); setMsg({ ok: false, text: "Cette étiquette de département n'existe plus. Imprimez-en une nouvelle dans « Étiquettes »." }); }
       return;
     }
     if (tag?.kind === "product") {
       const p = findByTag(products, tag.key);
       if (!p) { playSound("unknown"); setMsg({ ok: false, text: "Cette étiquette de produit n'existe plus. Imprimez-en une nouvelle dans « Étiquettes »." }); }
-      else if (mode === "INFO") { playSound("scan"); router.push(`/produits/${p.id}`); }
+      else if (!started) { playSound("scan"); openProduct(p, packOf(p)); }
       else addManual(p, p.packUnits > 1 && p.packUnits !== p.unitFactor ? "pack" : "unit");
       return;
     }
     const known = byCode.get(code);
-    if (known && mode === "INFO") { playSound("scan"); router.push(`/produits/${known.productId}`); }
+    const article = known && byId.get(known.productId);
+    if (known && !article) { playSound("unknown"); setMsg({ ok: false, text: "Ce produit est archivé. Réactivez-le dans « Stock »." }); }
+    else if (known && article && !started) { playSound("scan"); openProduct(article, known.unitsPerScan); }
     else if (known) { playSound("scan"); addScan(known.id); }
     // A wrong digit is not a new product: ask for another scan instead of opening the "unknown code" window.
     else if (!checkDigitOk(code)) { playSound("unknown"); setMsg({ ok: false, text: "Code mal lu. Scannez encore une fois." }); }
@@ -117,7 +147,7 @@ export function ScanScreen({ products, codes: initialCodes, places }: { products
     if (active && active !== input.current && ["INPUT", "TEXTAREA", "SELECT"].includes(active.tagName)) return;
     input.current?.focus({ preventScroll: true });
   };
-  useEffect(() => { if (!unknown) input.current?.focus({ preventScroll: true }); }, [unknown, mode, lines.length, started, from, to]);
+  useEffect(() => { if (!unknown) input.current?.focus({ preventScroll: true }); }, [unknown, mode, lines.length, started, from, to, hit]);
 
   // Camera
   const [cam, setCam] = useState(false);
@@ -219,26 +249,9 @@ export function ScanScreen({ products, codes: initialCodes, places }: { products
 
   return (
     <div className="space-y-3" onPointerDown={unlockSound} onKeyDown={unlockSound}>
-      {!started && (
-        <div role="group" aria-label="Que faites-vous ?" className="grid grid-cols-2 gap-3">
-          {([
-            ["IN", "Ça arrive", "Ajouter au stock", <ArrowDownToLine key="i" className="size-9" />],
-            ["OUT", "C'est utilisé", "Retirer du stock", <ArrowUpFromLine key="i" className="size-9" />],
-            ["MOVE", "Ça change de lieu", "Déplacer d'un lieu à un autre", <ArrowLeftRight key="i" className="size-9" />],
-            ["INFO", "Voir un produit", "Où est-il, combien il en reste", <Eye key="i" className="size-9" />],
-          ] as const).map(([m, title, sub, icon]) => (
-            <button type="button" key={m} onClick={() => choose(m)} className="flex min-h-[150px] flex-col items-start justify-center gap-2 rounded-2xl bg-surface px-6 text-left shadow-card active:bg-subtle">
-              <span className="text-accent">{icon}</span>
-              <span className="text-[22px] font-bold leading-tight">{title}</span>
-              <span className="text-[16px] text-muted">{sub}</span>
-            </button>
-          ))}
-        </div>
-      )}
-
       {started && (
         <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-surface p-2.5 shadow-card">
-          <button type="button" onClick={() => { setStarted(false); setCam(false); setPickOpen(false); }} className="flex h-12 items-center gap-2 rounded-full bg-accent-soft px-4 text-[16px] font-semibold text-accent-ink active:opacity-80">{({ IN: "Ça arrive", OUT: "C'est utilisé", MOVE: "Ça change de lieu", INFO: "Voir un produit" })[mode]} <X className="size-4" /></button>
+          <button type="button" onClick={() => { setStarted(false); setCam(false); setPickOpen(false); setLines([]); setFrom(""); setTo(""); setMsg(null); }} className="flex h-12 items-center gap-2 rounded-full bg-accent-soft px-4 text-[16px] font-semibold text-accent-ink active:opacity-80">{({ IN: "Plusieurs entrées", OUT: "Plusieurs sorties", MOVE: "Déplacer" })[mode]} <X className="size-4" /></button>
           {mode === "MOVE" && from && <>
             <button type="button" onClick={() => { setFrom(""); setTo(""); }} className="flex h-12 items-center gap-2 rounded-full bg-fill px-4 text-[16px] font-semibold active:bg-fill-strong">De : {places.find((p) => p.id === from)?.name} <X className="size-4" /></button>
             {to && <><ArrowRight className="size-5 shrink-0 text-muted" aria-hidden />
@@ -250,7 +263,7 @@ export function ScanScreen({ products, codes: initialCodes, places }: { products
       {started && mode === "MOVE" && (!from || !to) && (
         <div className="rounded-2xl bg-surface p-4 shadow-card">
           <h2 className="mb-1 text-[19px] font-semibold">{!from ? "D'où ça part ?" : "Où ça va ?"}</h2>
-          <p className="mb-3 text-[15px] text-muted">Touchez le lieu, ou scannez son étiquette.</p>
+          <p className="mb-3 text-[15px] text-muted">Touchez le département, ou scannez son étiquette.</p>
           <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
             {places.filter((p) => p.id !== from).map((p) => (
               <button type="button" key={p.id} onClick={() => (!from ? setFrom(p.id) : setTo(p.id))} className="min-h-[72px] rounded-xl bg-fill px-4 text-left text-[18px] font-semibold active:bg-fill-strong">{p.name}</button>
@@ -259,14 +272,14 @@ export function ScanScreen({ products, codes: initialCodes, places }: { products
         </div>
       )}
 
-      <div className={cn("space-y-3", (!started || (mode === "MOVE" && (!from || !to))) && "hidden")}>
+      <div className={cn("space-y-3", started && mode === "MOVE" && (!from || !to) && "hidden")}>
       <form onSubmit={(e) => { e.preventDefault(); handle(input.current?.value ?? typed); setTyped(""); }} className="flex flex-wrap gap-2">
         <label className="flex h-16 min-w-0 flex-1 basis-72 items-center gap-3 rounded-2xl border-2 border-accent/50 bg-surface px-4 focus-within:border-accent">
           <ScanBarcode className="size-7 shrink-0 text-accent" />
           <input
             ref={input} value={typed} onChange={(e) => setTyped(e.target.value)} onBlur={() => setTimeout(refocus, 300)}
             inputMode={typing ? "text" : "none"} autoComplete="off" aria-label="Code-barres"
-            placeholder={typing ? "Tapez le code puis Entrée" : "Scannez un article…"}
+            placeholder={typing ? "Tapez le code puis Entrée" : (started ? "Scannez un article…" : "Scannez ici…")}
             className="h-full min-w-0 flex-1 bg-transparent text-[20px] outline-none placeholder:text-faint"
           />
         </label>
@@ -297,7 +310,7 @@ export function ScanScreen({ products, codes: initialCodes, places }: { products
                 <div className="grid max-h-[200px] grid-cols-2 gap-2 overflow-y-auto md:grid-cols-3">
                   {products.filter((x) => !q || x.name.toLowerCase().includes(q)).map((x) => (
                     <button type="button" key={x.id} onClick={() => {
-                      if (mode === "INFO") router.push(`/produits/${x.id}`);
+                      if (!started) openProduct(x, packOf(x));
                       else if (x.packUnits > 1 && x.packUnits !== x.unitFactor) setPicked(x.id);
                       else { addManual(x, "unit"); setPickOpen(false); }
                     }} className="min-h-14 rounded-xl bg-fill px-3 py-2 text-left text-[16px] font-medium active:bg-fill-strong"><span className="line-clamp-2">{x.name}</span></button>
@@ -319,10 +332,46 @@ export function ScanScreen({ products, codes: initialCodes, places }: { products
 
       {msg && <p role="status" className={cn("rounded-xl px-4 py-3 text-[16px] font-medium", msg.ok ? "bg-ok-soft text-ok" : "bg-bad-soft text-bad")}>{msg.text}</p>}
 
-      <div className={cn("overflow-hidden rounded-2xl border border-line bg-surface", mode === "INFO" && "hidden")}>
+      {!started && hit?.kind === "place" && (() => {
+        const pl = places.find((x) => x.id === hit.id);
+        return pl && <PlaceCard place={pl} products={products} onPick={(p) => openProduct(p, p.unitFactor, pl.id)} onMove={() => { choose("MOVE"); setFrom(pl.id); setTo(""); }} onClose={closeHit} />;
+      })()}
+      {!started && hit?.kind === "product" && (() => {
+        const p = byId.get(hit.id);
+        return p && <ProductCard product={p} places={places} placeId={hit.place} scanUnits={packOf(p) === hit.units || hit.units !== p.unitFactor ? hit.units : packOf(p)} qty={qty} pending={pending}
+          onPlace={(id) => setHit({ ...hit, place: id })} onQty={setQty} onScan={(code) => { setQty(""); handle(code); }} onSave={saveOne} onClose={closeHit} onQtyBlur={() => setTimeout(refocus, 300)} />;
+      })()}
+      {!started && !hit && !pickOpen && (
+        <>
+          <section className="rounded-2xl bg-surface p-4 shadow-card">
+            <h2 className="mb-3 text-[18px] font-semibold">Que reste-t-il dans…</h2>
+            <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+              {places.map((pl) => {
+                const c = products.filter((p) => Math.abs(p.at[pl.id] ?? 0) > 1e-9).length;
+                return (
+                  <button type="button" key={pl.id} onClick={() => { setMsg(null); setHit({ kind: "place", id: pl.id }); }} className="min-h-[76px] rounded-xl bg-fill px-4 py-2 text-left active:bg-fill-strong">
+                    <span className="block text-[17px] font-semibold leading-tight">{pl.name}</span><span className="text-[15px] text-muted">{c === 0 ? "Vide" : `${c} article${c > 1 ? "s" : ""}`}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+          <section className="rounded-2xl bg-surface p-4 shadow-card">
+            <h2 className="mb-3 text-[18px] font-semibold">Plusieurs articles à la fois</h2>
+            <div className="grid grid-cols-3 gap-2">
+              {([["IN", "Entrées", <ArrowDownToLine key="i" className="size-6" />], ["OUT", "Sorties", <ArrowUpFromLine key="i" className="size-6" />], ["MOVE", "Déplacer", <ArrowLeftRight key="i" className="size-6" />]] as const).map(([m, title, icon]) => (
+                <button type="button" key={m} onClick={() => choose(m)} className="flex min-h-[64px] items-center justify-center gap-2.5 rounded-xl bg-fill px-3 text-[17px] font-semibold active:bg-fill-strong"><span className="text-accent">{icon}</span>{title}</button>
+              ))}
+            </div>
+          </section>
+        </>
+      )}
+
+      {started && <>
+      <div className="overflow-hidden rounded-2xl border border-line bg-surface">
         {rows.length === 0 ? (
           <p className="px-5 py-6 text-center text-[16px] text-muted">
-{mode === "IN" ? "Scannez chaque pack ou article reçu." : mode === "MOVE" ? "Scannez chaque produit qui change de lieu." : "Scannez ce qui part en cuisine ou au bar."} Chaque scan s'ajoute ici.
+{mode === "IN" ? "Scannez chaque pack ou article reçu." : mode === "MOVE" ? "Scannez chaque produit qui change de département." : "Scannez ce qui part en cuisine ou au bar."} Chaque scan s'ajoute ici.
           </p>
         ) : (
           <ul className="max-h-[236px] overflow-y-auto">
@@ -343,16 +392,15 @@ export function ScanScreen({ products, codes: initialCodes, places }: { products
           </ul>
         )}
       </div>
-      {mode !== "INFO" && (
         <button type="button" disabled={rows.length === 0 || pending || (mode === "MOVE" && (!from || !to || from === to))} onClick={save} className="flex h-[68px] w-full items-center justify-center gap-2 rounded-2xl bg-accent text-[20px] font-bold text-white active:opacity-90 disabled:opacity-40">
           {pending ? "Enregistrement…" : mode === "IN" ? <><Check className="size-6" /> Ajouter au stock</> : mode === "MOVE" ? (from && to ? `Déplacer vers « ${places.find((p) => p.id === to)?.name ?? ""} »` : "Choisissez le départ et l'arrivée") : <><Check className="size-6" /> Retirer du stock</>}
         </button>
-      )}
+      </>}
 
       </div>
 
-      <button type="button" onClick={() => setCodesOpen((o) => !o)} aria-expanded={codesOpen} className="h-11 text-[15px] text-muted underline-offset-4 active:underline">{codesOpen ? "Masquer les codes-barres enregistrés" : "Voir les codes-barres enregistrés"}</button>
-      {codesOpen && <>
+      {!hit && <button type="button" onClick={() => setCodesOpen((o) => !o)} aria-expanded={codesOpen} className="h-11 text-[15px] text-muted underline-offset-4 active:underline">{codesOpen ? "Masquer les codes-barres enregistrés" : "Voir les codes-barres enregistrés"}</button>}
+      {codesOpen && !hit && <>
       <KnownCodes codes={codes} byId={byId} onRemove={(id) => { setCodes((cs) => cs.filter((c) => c.id !== id)); setLines((ls) => ls.filter((l) => l.codeId !== id)); }} />
       </>}
 
@@ -360,7 +408,7 @@ export function ScanScreen({ products, codes: initialCodes, places }: { products
         <NewCode
           code={unknown} products={products}
           onCancel={() => setUnknown(null)}
-          onSaved={(c) => { setCodes((cs) => [...cs, c]); setUnknown(null); addScan(c.id); playSound("scan"); }}
+          onSaved={(c) => { setCodes((cs) => [...cs, c]); setUnknown(null); playSound("scan"); const p = byId.get(c.productId); if (started) addScan(c.id); else if (p) openProduct(p, c.unitsPerScan); }}
         />
       )}
     </div>

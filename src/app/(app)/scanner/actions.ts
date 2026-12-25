@@ -11,7 +11,7 @@ import { getContext } from "@/server/context";
 
 type Result<T = undefined> = { ok: true; message: string; data?: T } | { ok: false; message: string };
 
-const refresh = () => { for (const p of ["/scanner", "/produits", "/mouvements", "/"]) revalidatePath(p); };
+const refresh = () => { for (const p of ["/scanner", "/deplacer", "/produits", "/mouvements", "/"]) revalidatePath(p); };
 
 const NewCode = z.object({
   code: z.string().min(1).max(64),
@@ -46,6 +46,7 @@ export async function removeBarcode(id: string): Promise<Result> {
 
 const Apply = z.object({
   mode: z.enum(["IN", "OUT"]),
+  placeId: z.string().uuid().optional(),
   lines: z.array(z.object({ productId: z.string().uuid(), units: z.number().finite().positive() })).min(1).max(500),
 });
 
@@ -54,7 +55,7 @@ export async function saveScans(input: unknown): Promise<Result> {
   const p = Apply.safeParse(input);
   if (!p.success) return { ok: false, message: "Rien à enregistrer : scannez au moins un article." };
   try {
-    await applyScans(db, { organizationId: org.id, restaurantId: resto.id, userId: user.id }, p.data.mode, p.data.lines);
+    await applyScans(db, { organizationId: org.id, restaurantId: resto.id, userId: user.id }, p.data.mode, p.data.lines, p.data.placeId);
     await db.insert(auditLogs).values({ organizationId: org.id, userId: user.id, action: p.data.mode === "IN" ? "scan.in" : "scan.out", entityType: "stock_movement", data: p.data });
   } catch (e) {
     if (e instanceof StockError) return { ok: false, message: e.message };
