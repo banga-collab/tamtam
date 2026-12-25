@@ -270,6 +270,15 @@ const G: [RegExp, Guide][] = [
     ],
     tip: "CNSS, AMO et IR sont calculés pour vous.",
   }],
+  [/^\/direction\/stock/, {
+    goal: "Voir ce que contient chaque département, et où se trouve chaque produit.",
+    steps: [
+      "Touchez un département : ses articles s'affichent avec leur quantité et leur valeur.",
+      "Touchez « Par produit » pour voir un produit dans tous les départements.",
+      "Touchez « Excel » pour emporter le tableau.",
+    ],
+    tip: "Rien à saisir ici : les chiffres suivent les entrées, les sorties et les ventes.",
+  }],
   [/^\/direction/, {
     goal: "Voir les chiffres du restaurant et les comparer à la période d'avant.",
     steps: [

@@ -145,3 +145,31 @@ export const MOVEMENT_LABEL: Record<string, { label: string; tone: "ok" | "neutr
   CUSTOMER_RETURN: { label: "Retour", tone: "accent" },
   REVERSAL: { label: "Annulation", tone: "warn" },
 };
+
+export interface PlaceStock { id: string; name: string; value: number; low: number; items: { product: ProductRow; quantity: number; value: number }[] }
+
+/** What each department holds, and in which departments each product is. */
+export async function stockByPlace(db: Database, orgId: string): Promise<{ places: PlaceStock[]; products: ProductRow[] }> {
+  const [products, r] = await Promise.all([
+    listProducts(db, orgId),
+    db.execute<{ id: string; name: string; product_id: string | null; quantity: string | null }>(sql`
+      SELECT l.id, l.name, b.product_id, b.quantity
+      FROM locations l LEFT JOIN stock_balances b ON b.location_id = l.id AND abs(b.quantity) > 0.000001
+      WHERE l.organization_id = ${orgId} AND (l.is_active OR b.product_id IS NOT NULL)
+      ORDER BY l.name, l.id`),
+  ]);
+  const byId = new Map(products.map((p) => [p.id, p]));
+  const places = new Map<string, PlaceStock>();
+  for (const x of r.rows) {
+    const place = places.get(x.id) ?? { id: x.id, name: x.name, value: 0, low: 0, items: [] };
+    places.set(x.id, place);
+    const product = x.product_id ? byId.get(x.product_id) : undefined;
+    if (!product) continue;
+    const quantity = num(x.quantity), value = Math.max(0, quantity) * product.avgCost;
+    place.items.push({ product, quantity, value });
+    place.value += value;
+    if (product.status !== "ok") place.low++;
+  }
+  for (const p of places.values()) p.items.sort((a, b) => a.product.name.localeCompare(b.product.name, "fr"));
+  return { places: [...places.values()], products: [...products].sort((a, b) => a.name.localeCompare(b.name, "fr")) };
+}

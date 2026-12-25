@@ -1,15 +1,18 @@
-import { ArrowDownRight, ArrowUpRight, Download, FileDown } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Boxes, ChevronRight, Download, FileDown } from "lucide-react";
+import type { Route } from "next";
 import Link from "next/link";
 import { FinanceChart } from "@/components/charts/finance-chart";
 import { PrintButton } from "@/components/ui/page-form";
 import { PeriodBar } from "@/components/ui/period-bar";
 import { Card, Empty, PageHeader, buttonCls } from "@/components/ui/primitives";
+import { PlaceIcon } from "@/components/ui/stock-visuals";
 import { cn } from "@/lib/cn";
 import { mad, n, pct } from "@/lib/format";
 import { getContext } from "@/server/context";
 import { dailyFinance, salesStats, stockOverview, sumFinance, topSellers } from "@/server/dashboard";
 import { parsePeriod, periodQuery, previousPeriod, type Period } from "@/server/period";
 import { chargeReport } from "@/server/reports";
+import { stockByPlace } from "@/server/stock";
 
 export const metadata = { title: "Direction" };
 
@@ -21,10 +24,10 @@ export default async function DirectionPage({ searchParams }: PageProps<"/direct
   const before = previousPeriod(period);
   const { db, org } = await getContext("direction");
 
-  const [days, prevDays, stats, prevStats, sellers, charges, stock] = await Promise.all([
+  const [days, prevDays, stats, prevStats, sellers, charges, stock, { places }] = await Promise.all([
     dailyFinance(db, org.id, period.from, period.to), dailyFinance(db, org.id, before.from, before.to),
     salesStats(db, org.id, asRange(period)), salesStats(db, org.id, asRange(before)),
-    topSellers(db, org.id, asRange(period), 8), chargeReport(db, org.id, period.d1, period.d2), stockOverview(db, org.id),
+    topSellers(db, org.id, asRange(period), 8), chargeReport(db, org.id, period.d1, period.d2), stockOverview(db, org.id), stockByPlace(db, org.id),
   ]);
   const t = sumFinance(days), p = sumFinance(prevDays);
   const pq = periodQuery(period);
@@ -54,6 +57,7 @@ export default async function DirectionPage({ searchParams }: PageProps<"/direct
     <div className="animate-rise">
       <PageHeader title="Direction" description={`${period.label} · comparé aux ${before.days > 1 ? `${before.days} jours` : "jour"} d'avant`}
         actions={<span className="flex flex-wrap gap-2 print:hidden">
+          <Link href="/direction/stock" className={buttonCls("secondary")}><Boxes className="size-4" /> Stock par département</Link>
           <a href={`/rapports/pdf?${pq}`} download className={buttonCls("primary")}><FileDown className="size-4" /> Télécharger le PDF</a>
           <a href={`/rapports/export?type=resultat&${pq}`} download className={buttonCls("secondary")}><Download className="size-4" /> Excel</a>
           <PrintButton />
@@ -132,12 +136,23 @@ export default async function DirectionPage({ searchParams }: PageProps<"/direct
         <Card className="px-6 py-5">
           <div className="mb-3 flex items-center justify-between gap-3">
             <h2 className="text-[17px] font-semibold">Stock aujourd'hui</h2>
-            <Link href="/produits" className="text-[15px] font-semibold text-accent-ink">Voir le stock</Link>
+            <Link href={"/direction/stock?vue=produits" as Route} className="text-[15px] font-semibold text-accent-ink">Voir chaque produit</Link>
           </div>
           <ul>
             <li className="flex justify-between border-b border-line/70 py-2.5 text-[16px]"><span>Valeur du stock</span><span className="num font-semibold">{mad(stock.value)}</span></li>
             <li className="flex justify-between border-b border-line/70 py-2.5 text-[16px]"><span>Produits suivis</span><span className="num">{n(stock.productCount)}</span></li>
             <li className="flex justify-between py-2.5 text-[16px]"><span>À commander bientôt</span><span className={cn("num font-semibold", stock.alerts.length > 0 && "text-warn")}>{n(stock.alerts.length)}</span></li>
+          </ul>
+          <ul className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
+            {places.map((l) => (
+              <li key={l.id}>
+                <Link href={`/direction/stock?d=${l.id}` as Route} className="flex h-full min-h-16 items-center gap-2.5 rounded-xl bg-fill px-3 py-2 active:bg-fill-strong">
+                  <PlaceIcon name={l.name} />
+                  <span className="min-w-0 flex-1 text-[16px] font-medium leading-tight">{l.name}<span className="num block text-[14px] font-normal text-muted">{l.items.length === 0 ? "Vide" : `${l.items.length} article${l.items.length > 1 ? "s" : ""}`} · {mad(l.value)}</span></span>
+                  <ChevronRight className="size-4 text-faint" />
+                </Link>
+              </li>
+            ))}
           </ul>
         </Card>
       </div>
