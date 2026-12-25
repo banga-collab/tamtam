@@ -46,7 +46,10 @@ export default async function LabelsPage({ searchParams }: PageProps<"/etiquette
     <>
       <Link href="/produits" className="mb-3 inline-flex h-11 items-center gap-1.5 text-[15px] text-muted hover:text-ink print:hidden"><ArrowLeft className="size-4" /> Retour au stock</Link>
       <div className="print:hidden">
-        <PageHeader title="Étiquettes code-barres" description="Une étiquette par produit et par lieu. Imprimez, collez, puis scannez." actions={<PrintButton label="Imprimer les étiquettes" />} />
+        <PageHeader title="Étiquettes code-barres" description="Une étiquette par produit et par lieu. Imprimez, collez, puis scannez." actions={<>
+          <a href={`/etiquettes/planche?f=${encodeURIComponent(show)}${q ? `&q=${encodeURIComponent(q)}` : ""}`} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center gap-2 rounded-full bg-night px-5 text-[15px] font-semibold text-white active:opacity-90">Planche A4 · 65 étiquettes</a>
+          <PrintButton label="Imprimer en grand" />
+        </>} />
         <form className="mb-4 flex flex-wrap items-end gap-2 rounded-2xl bg-surface p-4 shadow-card">
           <label className="min-w-0 flex-1 basis-56 text-[14px] font-medium text-ink-2">Quelles étiquettes ?
             <select name="f" defaultValue={show} className={`${inputCls} mt-1`}>
@@ -65,6 +68,7 @@ export default async function LabelsPage({ searchParams }: PageProps<"/etiquette
           <li>Collez l'étiquette de chaque <b>lieu</b> sur sa porte : chambre froide, congélateur, cuisine…</li>
           <li>Collez l'étiquette de chaque <b>produit</b> sur son bac ou son étagère.</li>
           <li>Dans « Scanner », scannez le lieu de départ, le lieu d'arrivée, puis les produits déplacés.</li>
+          <li>Planche de 65 étiquettes autocollantes (38 × 21,2 mm) : imprimez le PDF à <b>100 %</b>, sans « ajuster à la page ».</li>
         </ol>
       </div>
 
